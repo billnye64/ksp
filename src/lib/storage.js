@@ -21,6 +21,10 @@ export const DEFAULT_FLAG = {
 
 export const DEFAULT_SETTINGS = {
   mode: 'career',
+  graphicsQuality: 'high',
+  audio: true,
+  volume: 0.7,
+  crowdDensity: 'medium',
   funds: 125000,
   science: 8,
   reputation: 12,
