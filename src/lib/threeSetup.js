@@ -2,16 +2,16 @@ import * as THREE from 'three';
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export function createRenderer(canvas, { alpha = false } = {}) {
+export function createRenderer(canvas, { alpha = false, antialias = true, pixelRatio, shadows = true } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias,
     alpha,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   return renderer;
 }
