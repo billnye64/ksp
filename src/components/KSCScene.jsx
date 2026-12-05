@@ -908,9 +908,14 @@ export default function KSCScene({
     if (!canvas || !wrap) return undefined;
 
     const renderer = createRenderer(canvas);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The campus is almost entirely static, so the shadow map is refreshed a few
+    // times a second instead of every frame. Re-rendering the whole peninsula
+    // into a shadow map on every frame is what starved the main thread.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#bcd8e4', 520, 1500);
@@ -937,13 +942,13 @@ export default function KSCScene({
     scene.add(hemi);
     const sun = new THREE.DirectionalLight('#fff3dc', 2.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 10;
-    sun.shadow.camera.far = 1400;
-    sun.shadow.camera.left = -330;
-    sun.shadow.camera.right = 330;
-    sun.shadow.camera.top = 330;
-    sun.shadow.camera.bottom = -330;
+    sun.shadow.camera.far = 900;
+    sun.shadow.camera.left = -250;
+    sun.shadow.camera.right = 250;
+    sun.shadow.camera.top = 250;
+    sun.shadow.camera.bottom = -250;
     sun.shadow.bias = -0.0006;
     scene.add(sun);
     scene.add(sun.target);
@@ -975,7 +980,13 @@ export default function KSCScene({
 
     // Roads, nature
     scene.add(buildRoads());
-    scene.add(scatterNature());
+    const nature = scatterNature();
+    // Trees and rocks only receive light: keeping hundreds of them out of the
+    // shadow pass removes most of its draw calls.
+    nature.traverse((child) => {
+      if (child.isMesh) child.castShadow = false;
+    });
+    scene.add(nature);
 
     // Rocket on the pad
     let padRocket = null;
@@ -1205,9 +1216,17 @@ export default function KSCScene({
     let raf = 0;
     let last = performance.now();
     let lastPaint = 0;
+    let lastShadow = 0;
+    let frameAvg = 16;
+    let frameSamples = 0;
+    let degradeStep = 0;
     let sunAngle = 0.72;
     const clock = { t: 0 };
     const labelWorld = new THREE.Vector3();
+    const dayTop = new THREE.Color('#1f5f96');
+    const duskTop = new THREE.Color('#16243a');
+    const dayHorizon = new THREE.Color('#bcd8e4');
+    const duskHorizon = new THREE.Color('#6a5a68');
     const FRAME_INTERVAL = 1000 / 30;
 
     const animate = () => {
@@ -1224,6 +1243,19 @@ export default function KSCScene({
       if (now - lastPaint < FRAME_INTERVAL) return;
       lastPaint = now;
 
+      // Adaptive quality: when frames stay expensive (software rasterisation or
+      // a low-end GPU) drop resolution first, then shadows, so the UI stays
+      // responsive instead of the main thread being saturated by rendering.
+      frameAvg = frameAvg * 0.85 + Math.min(400, now - last) * 0.15;
+      if (frameSamples < 1000) frameSamples += 1;
+      if (frameSamples > 20 && degradeStep === 0 && frameAvg > 60) {
+        degradeStep = 1;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * 0.75);
+      } else if (degradeStep === 1 && frameAvg > 70) {
+        degradeStep = 2;
+        renderer.shadowMap.enabled = false;
+      }
+
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       clock.t += dt;
@@ -1238,10 +1270,6 @@ export default function KSCScene({
       sun.intensity = 0.5 + Math.max(0, elevation) * 2.2;
       hemi.intensity = 0.35 + Math.max(0, elevation) * 0.85;
 
-      const dayTop = new THREE.Color('#1f5f96');
-      const duskTop = new THREE.Color('#16243a');
-      const dayHorizon = new THREE.Color('#bcd8e4');
-      const duskHorizon = new THREE.Color('#6a5a68');
       const blend = Math.min(1, Math.max(0, elevation * 1.6 + 0.35));
       sky.material.uniforms.topColor.value.copy(duskTop).lerp(dayTop, blend);
       sky.material.uniforms.horizonColor.value.copy(duskHorizon).lerp(dayHorizon, blend);
@@ -1312,6 +1340,11 @@ export default function KSCScene({
         element.style.pointerEvents = 'auto';
         element.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px)`;
       });
+
+      if (renderer.shadowMap.enabled && now - lastShadow > 200) {
+        lastShadow = now;
+        renderer.shadowMap.needsUpdate = true;
+      }
 
       renderer.render(scene, camera);
     };
