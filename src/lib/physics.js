@@ -414,3 +414,73 @@ export function orbitalPeriod(altitude) {
   const mu = 3.5316e12;
   return 2 * Math.PI * Math.sqrt((r * r * r) / mu);
 }
+
+/* ------------------------------------------------------------------ orbital map */
+
+/** Conic elements for the vessel's current trajectory around Kerbin. */
+export function orbitalState(state) {
+  const r = KERBIN_RADIUS + Math.max(0, state.altitude);
+  const v = Math.hypot(state.verticalSpeed, state.horizontalSpeed);
+  const energy = (v * v) / 2 - KERBIN_MU / r;
+  const h = r * state.horizontalSpeed;
+  const e = Math.sqrt(Math.max(0, 1 + (2 * energy * h * h) / (KERBIN_MU * KERBIN_MU)));
+  const a = energy < 0 ? -KERBIN_MU / (2 * energy) : Infinity;
+  const period = Number.isFinite(a) ? 2 * Math.PI * Math.sqrt(Math.pow(a, 3) / KERBIN_MU) : Infinity;
+  const apoapsis = Number.isFinite(a) ? a * (1 + e) - KERBIN_RADIUS : Infinity;
+  const periapsis = Number.isFinite(a) ? a * (1 - e) - KERBIN_RADIUS : -KERBIN_RADIUS;
+  const angle = ((state.downrange / r) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  let trueAnomaly = 0;
+  if (e > 1e-6 && Number.isFinite(a)) {
+    const cos = Math.max(-1, Math.min(1, (a * (1 - e * e) / r - 1) / e));
+    trueAnomaly = Math.acos(cos);
+    if (state.verticalSpeed < 0) trueAnomaly = Math.PI * 2 - trueAnomaly;
+  }
+  return { r, v, energy, e, a, period, apoapsis, periapsis, angle, trueAnomaly };
+}
+
+const normalizeAngle = (value) => Math.atan2(Math.sin(value), Math.cos(value));
+
+/** Moon position angle (radians) for the current mission time. */
+export function moonAngle(state, moon) {
+  return ((Math.PI * 2 * state.t) / moon.period + moon.epochAngle) % (Math.PI * 2);
+}
+
+/**
+ * Hohmann transfer to a moon: Δv, phase angle and SOI capture check.
+ * `phaseError` is how far the current phase angle is from the ideal one.
+ */
+export function transferPlan(state, moon) {
+  const orbit = orbitalState(state);
+  const r1 = orbit.r;
+  const r2 = moon.orbitRadius;
+  const aT = (r1 + r2) / 2;
+  const tof = Math.PI * Math.sqrt(Math.pow(aT, 3) / KERBIN_MU);
+  const vCirc = Math.sqrt(KERBIN_MU / r1);
+  const vTransfer = Math.sqrt(KERBIN_MU * (2 / r1 - 1 / aT));
+  const deltaV = Math.abs(vTransfer - vCirc);
+  const vesselAngle = orbit.angle;
+  const targetAngle = moonAngle(state, moon);
+  const phase = normalizeAngle(targetAngle - vesselAngle);
+  // the moon must lead the vessel by the angle it sweeps during the transfer
+  const phaseRequired = normalizeAngle(Math.PI - (Math.PI * 2 * tof) / moon.period);
+  const phaseError = normalizeAngle(phase - phaseRequired);
+  const aligned = Math.abs(phaseError) <= (5 * Math.PI) / 180;
+  const apoapsis = aT * (1 + (r2 - r1) / (r2 + r1));
+  const capture = apoapsis >= r2 - moon.soi;
+  return {
+    orbit,
+    moon,
+    aT,
+    tof,
+    deltaV,
+    vesselAngle,
+    targetAngle,
+    phase,
+    phaseRequired,
+    phaseError,
+    aligned,
+    capture,
+    altitudeAtSoi: apoapsis - r2,
+    intersectsSoi: capture,
+  };
+}
