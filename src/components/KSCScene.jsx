@@ -344,7 +344,7 @@ export default function KSCScene({ onSelect, selectedId, warp, onWarpChange, fla
       buildingGroups.set(def.id, group);
     }
 
-    const pad = BUILDINGS.find((b) => b.id === 'launchpad');
+    const pad = BUILDINGS.find((b) => b.id === 'pad') || { position: [-14, 12] };
     scene.add(
       road([-46, -26], [-46, 12], 8),
       road([-46, 12], [pad.position[0], pad.position[1] - 12], 8),
