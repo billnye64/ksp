@@ -1,0 +1,267 @@
+/* Rover driving mode — KSP HUD styling over the daylight campus scene. */
+
+.rv-shell {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #0b0f14;
+}
+
+.rv-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rv-bar {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: auto;
+  max-height: 64px;
+  padding: 8px 12px;
+}
+
+.rv-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rv-brand strong {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: #e6edf3;
+}
+
+.rv-brand small {
+  display: block;
+  font-size: 11px;
+  color: #9fb0c0;
+}
+
+.rv-exit {
+  border: 1px solid #30363d;
+  background: rgba(22, 27, 34, 0.9);
+  color: #e6edf3;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.rv-exit:hover {
+  border-color: #58a6ff;
+  color: #ffffff;
+}
+
+.rv-switch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.rv-switch-btn {
+  border: 1px solid #30363d;
+  background: rgba(13, 17, 23, 0.85);
+  color: #c9d5e1;
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.rv-switch-btn:hover {
+  border-color: #58a6ff;
+}
+
+.rv-switch-btn.active {
+  background: rgba(46, 160, 67, 0.22);
+  border-color: #3fb950;
+  color: #b7f0bf;
+}
+
+.rv-readout {
+  position: absolute;
+  top: 88px;
+  left: 16px;
+  z-index: 35;
+  width: 232px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.rv-row span {
+  color: #9fb0c0;
+  letter-spacing: 0.08em;
+}
+
+.rv-row strong {
+  color: #e6edf3;
+  font-variant-numeric: tabular-nums;
+}
+
+.rv-row strong.rv-on {
+  color: #3fb950;
+}
+
+.rv-row strong.rv-warn {
+  color: #e5b822;
+}
+
+.rv-speedbar {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(48, 54, 61, 0.85);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.rv-speedbar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #3fb950, #e5b822);
+  transition: width 0.18s linear;
+}
+
+.rv-science {
+  position: absolute;
+  right: 16px;
+  top: 88px;
+  z-index: 35;
+  width: 236px;
+  padding: 10px 12px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.rv-science-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #e6edf3;
+  margin-bottom: 6px;
+}
+
+.rv-science-head span {
+  color: #9fb0c0;
+}
+
+.rv-hint {
+  margin: 0 0 8px;
+  font-size: 10px;
+  color: #9fb0c0;
+}
+
+.rv-science ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rv-science li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #e6edf3;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.6);
+  padding-bottom: 4px;
+}
+
+.rv-science li small {
+  color: #8b98a5;
+  font-size: 10px;
+}
+
+.rv-science li.rv-empty {
+  color: #8b98a5;
+  border-bottom: none;
+}
+
+.rv-controls {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #b7c4d1;
+}
+
+.rv-controls b {
+  color: #e5b822;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.rv-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  z-index: 45;
+  background: rgba(15, 20, 26, 0.92);
+  border: 1px solid #3fb950;
+  color: #b7f0bf;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .rv-science {
+    display: none;
+  }
+
+  .rv-readout {
+    width: 190px;
+  }
+
+  .rv-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    max-height: none;
+  }
+}
