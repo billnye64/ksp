@@ -2309,3 +2309,188 @@
 .flight-main .hud {
   padding-top: 56px;
 }
+
+/* ---------------------------------------------------------------- Runway menu */
+.runway-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 8, 12, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.runway-modal {
+  width: min(1040px, 96vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px 18px;
+  border-radius: 14px;
+  background: rgba(13, 17, 23, 0.96);
+  border: 1px solid #30363d;
+  color: #e6edf3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.runway-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.runway-modal-head h2 {
+  margin: 4px 0 6px;
+  font-size: 20px;
+  color: #f0f6fc;
+}
+
+.runway-modal-head .ksc-facility-desc {
+  max-width: 62ch;
+  margin: 0;
+  color: #9aa7b2;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.runway-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: 12px;
+}
+
+.runway-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #161b22;
+  border: 1px solid #30363d;
+}
+
+.runway-card h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #f0f6fc;
+}
+
+.runway-card p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #9aa7b2;
+  min-height: 34px;
+}
+
+.runway-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 74px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0d1117 0%, #1b2430 60%, #26313d 100%);
+  border: 1px solid #263140;
+}
+
+.runway-preview-glyph {
+  font-size: 30px;
+  color: #6fb6e8;
+  transform: rotate(-8deg);
+}
+
+.runway-preview-role {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7f8d99;
+}
+
+.runway-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.runway-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.runway-stats dt {
+  font-size: 9px;
+  letter-spacing: 0.09em;
+  color: #6f7d89;
+}
+
+.runway-stats dd {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e6edf3;
+  font-weight: 600;
+}
+
+.runway-launch {
+  margin-top: auto;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #2f8f4e;
+  background: #1c6b38;
+  color: #eaf7ee;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.runway-launch:hover {
+  background: #238a47;
+}
+
+.runway-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #21262d;
+}
+
+.runway-saved-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runway-saved-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #30363d;
+  background: #161b22;
+  color: #e6edf3;
+  cursor: pointer;
+  text-align: left;
+}
+
+.runway-saved-row:hover {
+  border-color: #3f8fd0;
+}
+
+.runway-saved-row small {
+  font-size: 10.5px;
+  color: #8b98a5;
+}
