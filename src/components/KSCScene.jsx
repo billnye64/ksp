@@ -908,6 +908,7 @@ export default function KSCScene({
   onWarpChange,
   flag,
   agencyName,
+  quality = 'high',
   walkMode = false,
   onWalkExit,
   onWalkEnter,
@@ -932,9 +933,12 @@ export default function KSCScene({
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return undefined;
 
-    const renderer = createRenderer(canvas);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-    renderer.shadowMap.enabled = true;
+    const lowQuality = quality === 'low';
+    const renderer = createRenderer(canvas, {
+      antialias: !lowQuality,
+      shadows: !lowQuality,
+      pixelRatio: lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 1.25),
+    });
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // The campus is almost entirely static, so the shadow map is refreshed a few
     // times a second instead of every frame. Re-rendering the whole peninsula
@@ -966,8 +970,8 @@ export default function KSCScene({
     const hemi = new THREE.HemisphereLight('#cfe8f5', '#3d5a3a', 1.05);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight('#fff3dc', 2.5);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.castShadow = !lowQuality;
+    sun.shadow.mapSize.set(lowQuality ? 512 : 1024, lowQuality ? 512 : 1024);
     sun.shadow.camera.near = 10;
     sun.shadow.camera.far = 900;
     sun.shadow.camera.left = -250;
