@@ -192,7 +192,7 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
       </div>
 
       <div className="map-panel map-info hud-panel">
-        <h3>MUN TRANSFER GUIDANCE</h3>
+        <h3>{target.name.toUpperCase()} TRANSFER GUIDANCE</h3>
         <dl>
           <div>
             <dt>Orbit apoapsis</dt>
