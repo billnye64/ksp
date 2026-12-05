@@ -29,6 +29,8 @@ const format = (value, digits = 0) =>
 const altitudeLabel = (metres) =>
   metres >= 1000 ? `${(metres / 1000).toFixed(metres >= 10000 ? 0 : 2)} km` : `${format(metres)} m`;
 
+import FlightCockpit from './FlightCockpit.jsx';
+
 export default function Flight({ craft, onComplete, onSaveRecording, navigate }) {
   const initial = useMemo(() => createFlight(craft), [craft]);
   const stateRef = useRef(initial);
@@ -216,248 +218,28 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
       <div className="flight-main">
         <FlightScene craft={craft} state={state} view={view} />
 
-        <div className="hud hud-left">
-          <div className="hud-card">
-            <div className="hud-title">
-              <span>{craft.name}</span>
-              <span className={`status-dot ${state.status}`}>{state.status}</span>
-            </div>
-            <div className="hud-readouts">
-              <div className="readout">
-                <p>Altitude</p>
-                <strong>{altitudeLabel(state.altitude)}</strong>
-              </div>
-              <div className="readout">
-                <p>Speed</p>
-                <strong>
-                  {format(state.speed)} <small>m/s</small>
-                </strong>
-              </div>
-              <div className="readout">
-                <p>Vertical</p>
-                <strong className={state.verticalSpeed < 0 ? 'warn' : ''}>
-                  {format(state.verticalSpeed, 1)} <small>m/s</small>
-                </strong>
-              </div>
-              <div className="readout">
-                <p>Downrange</p>
-                <strong>{altitudeLabel(state.downrange)}</strong>
-              </div>
-              <div className="readout">
-                <p>Mach</p>
-                <strong>{state.mach.toFixed(2)}</strong>
-              </div>
-              <div className="readout">
-                <p>Dyn. press</p>
-                <strong>
-                  {(telemetryNow.q / 1000).toFixed(1)} <small>kPa</small>
-                </strong>
-              </div>
-              <div className="readout">
-                <p>G-force</p>
-                <strong className={telemetryNow.gForce > 6 ? 'warn' : ''}>
-                  {telemetryNow.gForce.toFixed(1)}
-                </strong>
-              </div>
-              <div className="readout">
-                <p>Δv left</p>
-                <strong className="accent">{format(telemetryNow.remainingDV)}</strong>
-              </div>
-            </div>
-            <div className="fuel-block">
-              <div className="fuel-head">
-                <span>Stage {Math.min(state.stageIndex + 1, state.stageCount || 1)} fuel</span>
-                <span>{Math.round(telemetryNow.stageFuelFraction * 100)}%</span>
-              </div>
-              <div className="fuel-bar">
-                <i style={{ width: `${telemetryNow.stageFuelFraction * 100}%` }} />
-              </div>
-              <div className="fuel-head">
-                <span>Total propellant</span>
-                <span>{Math.round(telemetryNow.fuelFraction * 100)}%</span>
-              </div>
-              <div className="fuel-bar">
-                <i style={{ width: `${telemetryNow.fuelFraction * 100}%` }} />
-              </div>
-            </div>
-            <div className="mission-clock">
-              <span>T+ {Math.floor(state.t / 60)}:{String(Math.floor(state.t % 60)).padStart(2, '0')}</span>
-              <span>Mass {state.mass.toFixed(1)} t</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="hud hud-right">
-          <div className="hud-card">
-            <div className="hud-title">
-              <span>Flight controls</span>
-              <Zap size={13} />
-            </div>
-
-            <div className="control-row">
-              <label htmlFor="throttle">Throttle</label>
-              <input
-                id="throttle"
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={state.throttle}
-                onChange={(e) => handleThrottle(Number(e.target.value))}
-              />
-              <span className="control-value">{Math.round(state.throttle * 100)}%</span>
-            </div>
-
-            <div className="control-row">
-              <label htmlFor="pitch">Pitch</label>
-              <input
-                id="pitch"
-                type="range"
-                min="0"
-                max="90"
-                step="1"
-                value={Math.round(state.pitch)}
-                onChange={(e) => handlePitch(Number(e.target.value))}
-              />
-              <span className="control-value">{Math.round(state.pitch)}°</span>
-            </div>
-
-            <label className="toggle-row">
-              <input
-                type="checkbox"
-                checked={controls.current.autoPitch}
-                onChange={(e) => {
-                  controls.current.autoPitch = e.target.checked;
-                  setState((prev) => ({ ...prev }));
-                }}
-              />
-              Auto gravity turn
-            </label>
-
-            <div className="control-buttons">
-              <button className="btn accent" onClick={handleStage} disabled={ended}>
-                <ChevronUp size={15} /> Stage
-              </button>
-              <button
-                className="btn"
-                onClick={handleChute}
-                disabled={state.chuteDeployed || ended}
-              >
-                <Flag size={15} /> {state.chuteDeployed ? 'Chute out' : 'Deploy chute'}
-              </button>
-            </div>
-
-            <div className="warp-row">
-              <span className="field-label">
-                <Gauge size={12} /> Time warp
-              </span>
-              <div className="chip-row">
-                {WARP_STEPS.map((step) => (
-                  <button
-                    key={step}
-                    className={`chip ${warp === step ? 'active' : ''}`}
-                    onClick={() => setWarp(step)}
-                  >
-                    {step}×
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="warp-row">
-              <span className="field-label">
-                <Camera size={12} /> Camera
-              </span>
-              <div className="chip-row">
-                <button
-                  className={`chip ${view === 'chase' ? 'active' : ''}`}
-                  onClick={() => setView('chase')}
-                >
-                  Chase
-                </button>
-                <button
-                  className={`chip ${view === 'orbit' ? 'active' : ''}`}
-                  onClick={() => setView('orbit')}
-                >
-                  Orbit
-                </button>
-                <button
-                  className={`chip ${mapOpen ? 'active' : ''}`}
-                  onClick={() => setMapOpen((prev) => !prev)}
-                >
-                  Map (M)
-                </button>
-              </div>
-            </div>
-
-            <div className="hud-actions">
-              <button className="btn ghost sm" onClick={() => navigate('/ksc')}>
-                <ArrowLeft size={13} /> Space Center
-              </button>
-              <button className="btn ghost sm" onClick={revert}>
-                <RotateCcw size={13} /> Revert
-              </button>
-            </div>
-          </div>
-
-          <div className="hud-card log-card">
-            <div className="hud-title">
-              <span>Flight log</span>
-              <span className="tag">{state.events.length}</span>
-            </div>
-            <ul className="log-list">
-              {[...state.events].reverse().map((event, index) => (
-                <li key={`${event.t}-${index}`} className={`log-item ${event.kind}`}>
-                  <span className="log-time">T+{Math.round(event.t)}</span>
-                  {event.message}
-                </li>
-              ))}
-              {state.events.length === 0 && <li className="empty small">Awaiting ignition…</li>}
-            </ul>
-          </div>
-        </div>
-
-        {prelaunch && (
-          <div className="hud-bottom">
-            <div className="hint-strip">
-              <strong>Ready on the pad.</strong>
-              {craft.type === 'plane'
-                ? ' Raise the throttle to roll down the runway and pitch up past 68 m/s for rotation.'
-                : ' Throttle is up — the vehicle lifts off immediately. Use pitch or auto gravity turn to arc east.'}
-            </div>
-          </div>
-        )}
-
-        <div className="flight-topbar" role="navigation" aria-label="Flight navigation">
-          <button type="button" className="flight-topbtn" onClick={() => navigate('/ksc')}>
-            <ArrowLeft size={13} /> Space Center
-          </button>
-          <button
-            type="button"
-            className="flight-topbtn"
-            onClick={() => navigate(craft.type === 'plane' ? '/sph' : '/vab')}
-          >
-            <Plane size={13} /> Revert to {craft.type === 'plane' ? 'SPH' : 'VAB'}
-          </button>
-          <button type="button" className="flight-topbtn" onClick={revert}>
-            <Rocket size={13} /> Revert to Launch
-          </button>
-          <button
-            type="button"
-            className="flight-topbtn"
-            onClick={() => navigate('/ksc')}
-            disabled={!ended}
-            title={ended ? 'Recover the crew and vessel' : 'Available once the vessel has landed or been lost'}
-          >
-            <LifeBuoy size={13} /> Recover Vessel
-          </button>
-        </div>
-
-        <div className="pitch-dial" aria-hidden="true">
-          <div className="dial-ring" />
-          <div className="dial-needle" style={{ transform: `rotate(${90 - state.pitch}deg)` }} />
-          <span>{Math.round(state.pitch)}°</span>
-        </div>
+        <FlightCockpit
+          craft={craft}
+          state={state}
+          telemetry={telemetryNow}
+          ended={ended}
+          prelaunch={prelaunch}
+          savedRecording={savedRecording}
+          warp={warp}
+          setWarp={setWarp}
+          view={view}
+          setView={setView}
+          mapOpen={mapOpen}
+          setMapOpen={setMapOpen}
+          onStage={handleStage}
+          onThrottle={handleThrottle}
+          onPitch={handlePitch}
+          onChute={handleChute}
+          onRevert={revert}
+          onSaveFlight={saveTelemetry}
+          onEndMission={() => finish(stateRef.current)}
+          navigate={navigate}
+        />
       </div>
 
       {summary && (

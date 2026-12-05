@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitCamera, createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
 import { buildCraftObject, createParachute, createPlume } from '../lib/threeParts.js';
 import { buildCampusWorld } from './KSCScene.jsx';
-import { launchSiteFor } from '../data/buildings.js';
+import { LAUNCH_SITES, launchSiteFor } from '../data/buildings.js';
 
 const SKY_LOW = new THREE.Color('#8fc4e2');
 const SKY_HIGH = new THREE.Color('#05080d');
@@ -32,7 +32,7 @@ function starField() {
   return new THREE.Points(geometry, material);
 }
 
-export default function FlightScene({ craft, state, view = 'chase' }) {
+export default function FlightScene({ craft, state, view = 'chase', launchSite }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const stateRef = useRef(state);
@@ -46,9 +46,9 @@ export default function FlightScene({ craft, state, view = 'chase' }) {
     const container = containerRef.current;
     if (!canvas || !container) return undefined;
 
-    const isPlane = craft?.type === 'plane';
     // VAB builds launch from the pad, SPH builds from the west end of the runway.
-    const site = launchSiteFor(craft);
+    const site = (launchSite && LAUNCH_SITES[launchSite]) || launchSiteFor(craft);
+    const isPlane = site.id === 'runway' || craft?.type === 'plane';
 
     const renderer = createRenderer(canvas);
     renderer.shadowMap.enabled = false;
@@ -188,7 +188,7 @@ export default function FlightScene({ craft, state, view = 'chase' }) {
       observer.disconnect();
       disposeScene(scene, renderer);
     };
-  }, [craft, view]);
+  }, [craft, view, launchSite]);
 
   return (
     <div className="flight-scene" ref={containerRef}>

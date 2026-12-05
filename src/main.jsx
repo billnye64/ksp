@@ -4,5 +4,6 @@ import App from './App.jsx';
 import './index.css';
 import './extra.css';
 import './menu.css';
+import './flight.css';
 
 createRoot(document.getElementById('root')).render(<App />);

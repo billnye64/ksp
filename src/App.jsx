@@ -49,6 +49,8 @@ const TITLES = {
 /** Screens that own the whole viewport (no global chrome). */
 const FULL_BLEED = new Set(['/', '/ksc', '/flight']);
 
+import { launchSiteFor } from './data/buildings.js';
+
 export default function App() {
   const [route, navigate] = useHashRoute();
   const [settings, setSettings] = useState(() => store.loadSettings());
@@ -92,8 +94,14 @@ export default function App() {
   }, []);
 
   const startLaunch = useCallback(
-    (craft) => {
-      setLaunch({ craft, at: Date.now() });
+    (craft, launchSite) => {
+      const active = { craft, launchSite: launchSite || launchSiteFor(craft), at: Date.now() };
+      try {
+        window.sessionStorage.setItem('ksc.activeVessel', JSON.stringify(active));
+      } catch {
+        /* storage can be unavailable in private mode */
+      }
+      setLaunch(active);
       navigate('/flight');
     },
     [navigate],
@@ -259,6 +267,7 @@ export default function App() {
           <Flight
             key={`${launch.craft.id}-${launch.at}`}
             craft={launch.craft}
+            launchSite={launch.launchSite}
             settings={settings}
             onComplete={completeFlight}
             onSaveRecording={saveRecording}

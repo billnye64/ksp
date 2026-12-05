@@ -339,7 +339,7 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
     setCraft(saved);
     setDirty(false);
     setMessage(mode === 'vab' ? 'Rolling out to the Launchpad…' : 'Towing to the Runway…');
-    onLaunch(saved);
+    onLaunch(saved, mode === 'sph' ? 'runway' : 'launchpad');
   };
 
   const handleClear = () => {
