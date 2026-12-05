@@ -11,6 +11,7 @@ import {
 import KSCScene from './KSCScene.jsx';
 import { BUILDINGS, NAV_ITEMS } from '../data/buildings.js';
 import { MISSIONS } from '../data/missions.js';
+import { STOCK_PLANES } from '../data/stockPlanes.js';
 
 const formatFunds = (value) => `₡${Math.round(value).toLocaleString('en-US')}`;
 
@@ -30,12 +31,14 @@ export default function SpaceCenter({
   onWarpChange,
   navigate,
   onUpdateSettings,
+  onLaunch,
 }) {
   const [selected, setSelected] = useState(selectedId || 'vab');
   const [listOpen, setListOpen] = useState(false);
   const [walkActive, setWalkActive] = useState(false);
   const [inspect, setInspect] = useState(null);
   const [igniteNote, setIgniteNote] = useState('');
+  const [runwayOpen, setRunwayOpen] = useState(false);
   const sceneApi = useRef(null);
   const building = BUILDINGS.find((b) => b.id === selected) || BUILDINGS[0];
 
@@ -53,8 +56,23 @@ export default function SpaceCenter({
 
   const navItems = NAV_ITEMS.filter((item) => item.route !== '/ksc');
 
+  const savedPlanes = useMemo(() => crafts.filter((craft) => craft.type === 'plane'), [crafts]);
+
+  const launchFromRunway = (craft) => {
+    setRunwayOpen(false);
+    setIgniteNote('Runway cleared · rolling out on Runway 09');
+    window.setTimeout(() => {
+      setIgniteNote('');
+      onLaunch?.(craft, 'runway');
+    }, 450);
+  };
+
   // Entering the Launchpad with a fuelled vessel scatters the ground crew.
   const handleEnter = () => {
+    if (building.id === 'runway') {
+      setRunwayOpen(true);
+      return;
+    }
     if (building.id === 'pad') {
       sceneApi.current?.scatterCrew?.();
       setIgniteNote('Pad ignition · ground crew scattering to the perimeter');
@@ -214,6 +232,87 @@ export default function SpaceCenter({
               </button>
             ) : null}
           </aside>
+        ) : null}
+
+        {runwayOpen ? (
+          <div className="runway-modal-backdrop" role="dialog" aria-label="Runway launch selector">
+            <div className="hud-panel runway-modal">
+              <header className="runway-modal-head">
+                <div>
+                  <span className="ksc-panel-title">RUNWAY FACILITY MENU</span>
+                  <h2>Runway 09 · Select a Spaceplane</h2>
+                  <p className="ksc-facility-desc">
+                    Stock craft roll out on the western end of the runway facing east. Press Z or Shift to
+                    throttle up, S to pitch up at 60 m/s.
+                  </p>
+                </div>
+                <button type="button" className="ksc-link" onClick={() => setRunwayOpen(false)}>
+                  Close
+                </button>
+              </header>
+
+              <div className="runway-grid">
+                {STOCK_PLANES.map((plane) => (
+                  <article key={plane.id} className="runway-card">
+                    <div className="runway-preview" aria-hidden="true">
+                      <span className="runway-preview-glyph">✈</span>
+                      <span className="runway-preview-role">{plane.role}</span>
+                    </div>
+                    <h3>{plane.name}</h3>
+                    <p>{plane.blurb}</p>
+                    <dl className="runway-stats">
+                      <div>
+                        <dt>PARTS</dt>
+                        <dd>{plane.stats.parts}</dd>
+                      </div>
+                      <div>
+                        <dt>WET MASS</dt>
+                        <dd>{plane.stats.wetMass.toFixed(1)} t</dd>
+                      </div>
+                      <div>
+                        <dt>TWR</dt>
+                        <dd>{plane.stats.twr.toFixed(2)}</dd>
+                      </div>
+                      <div>
+                        <dt>MAX SPEED</dt>
+                        <dd>{plane.maxSpeed}</dd>
+                      </div>
+                      <div>
+                        <dt>MAX ALT</dt>
+                        <dd>{plane.maxAlt}</dd>
+                      </div>
+                    </dl>
+                    <button type="button" className="runway-launch" onClick={() => launchFromRunway(plane.craft)}>
+                      LAUNCH FROM RUNWAY
+                    </button>
+                  </article>
+                ))}
+              </div>
+
+              <div className="runway-saved">
+                <span className="ksc-panel-title">YOUR SPH BUILDS</span>
+                {savedPlanes.length ? (
+                  <div className="runway-saved-list">
+                    {savedPlanes.map((craft) => (
+                      <button
+                        key={craft.id}
+                        type="button"
+                        className="runway-saved-row"
+                        onClick={() => launchFromRunway(craft)}
+                      >
+                        <span>{craft.name}</span>
+                        <small>{craft.parts.length} parts · launch from runway</small>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="ksc-facility-desc">
+                    No saved spaceplanes yet — build one in the SPH and it appears here.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {igniteNote ? <div className="ksc-ignite-note">{igniteNote}</div> : null}
