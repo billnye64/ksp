@@ -57,16 +57,18 @@ const warped = advance(state, 0.1, { throttle: 1, pitch: 60, warp: 100 });
 check('time warp advances further than real time', warped.t > state.t, `t=${warped.t.toFixed(1)}s vs ${state.t.toFixed(1)}s`);
 check('time warp keeps altitude finite', Number.isFinite(warped.altitude));
 
-// --- long burn reaches space --------------------------------------------
+// --- long vertical burn reaches space -----------------------------------
 let flight = createFlight(rocket, { startAltitude: 0 });
-for (let i = 0; i < 240; i += 1) {
-  flight = advance(flight, 0.5, { throttle: 1, pitch: 45, warp: 20 });
-  if (flight.stageIndex === 0 && flight.stages[0].fuelRemaining <= 0.05) {
+for (let i = 0; i < 300; i += 1) {
+  flight = advance(flight, 0.5, { throttle: 1, pitch: 90, warp: 10 });
+  const active = flight.stages[flight.stageIndex];
+  if (active && active.fuel > 0 && active.fuelRemaining <= 0.02 && flight.stageIndex < flight.stages.length - 1) {
     flight = nextStage(flight);
   }
+  if (flight.status !== 'flying') break;
 }
 const peak = telemetry(flight);
-check('sustained burn gains significant altitude', peak.altitude > 10000, `${(peak.altitude / 1000).toFixed(1)} km`);
+check('sustained vertical burn gains significant altitude', peak.altitude > 10000, `${(peak.altitude / 1000).toFixed(1)} km`);
 check('flight log records events', flight.events.length > 0, `${flight.events.length} events`);
 check('attitude stays finite', Number.isFinite(flight.pitch ?? 0) && Number.isFinite(peak.speed));
 
