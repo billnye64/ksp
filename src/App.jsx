@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHashRoute } from './hooks/useHashRoute.js';
 import * as store from './lib/storage.js';
+import {
+  activeProfile,
+  createProfile,
+  exportAgencyJSON,
+  importAgencyJSON,
+  loadAgencyState,
+  signInProfile,
+  signOutAgency,
+  startGuest,
+} from './lib/agency.js';
+import MainMenu from './components/MainMenu.jsx';
 import TopBar from './components/TopBar.jsx';
 import SpaceCenter from './components/SpaceCenter.jsx';
 import Editor from './components/Editor.jsx';
@@ -17,7 +28,8 @@ import MapScreen from './components/MapScreen.jsx';
 import Tutorial from './components/Tutorial.jsx';
 
 const TITLES = {
-  '/': 'Space Center',
+  '/': 'Main Menu',
+  '/ksc': 'Space Center',
   '/vab': 'Vehicle Assembly Building',
   '/sph': 'Spaceplane Hangar',
   '/flight': 'Flight',
@@ -32,6 +44,9 @@ const TITLES = {
   '/map': 'Orbital Map',
 };
 
+/** Screens that own the whole viewport (no global chrome). */
+const FULL_BLEED = new Set(['/', '/ksc', '/flight']);
+
 export default function App() {
   const [route, navigate] = useHashRoute();
   const [settings, setSettings] = useState(() => store.loadSettings());
@@ -39,10 +54,13 @@ export default function App() {
   const [flights, setFlights] = useState(() => store.loadFlights());
   const [recordings, setRecordings] = useState(() => store.loadRecordings());
   const [tutorial, setTutorial] = useState(() => store.loadTutorial());
+  const [agency, setAgency] = useState(() => loadAgencyState());
   const [launch, setLaunch] = useState(null);
   const [toast, setToast] = useState(null);
 
   const path = route.split('?')[0];
+  const profile = activeProfile(agency);
+  const fullBleed = FULL_BLEED.has(path);
 
   useEffect(() => {
     document.title = `${TITLES[path] || 'Space Center'} — KSP Simulator`;
@@ -84,7 +102,11 @@ export default function App() {
     setFlights(result.flights);
     setSettings(result.settings);
     if (result.newlyCompleted.length > 0) {
-      setToast(`Contract complete: ${result.newlyCompleted.length} new mission${result.newlyCompleted.length > 1 ? 's' : ''} archived.`);
+      setToast(
+        `Contract complete: ${result.newlyCompleted.length} new mission${
+          result.newlyCompleted.length > 1 ? 's' : ''
+        } archived.`,
+      );
     }
     return result;
   }, []);
@@ -114,8 +136,86 @@ export default function App() {
     setToast('Program reset. Fresh save created locally.');
   }, [navigate]);
 
+  /* ------------------------- agency account actions ------------------------ */
+
+  const handleCreate = useCallback(
+    (payload) => {
+      const result = createProfile(payload);
+      if (!result.ok) return result;
+      setAgency(result.state);
+      if (payload?.flag) updateSettings({ flag: payload.flag });
+      setToast(`Agency “${result.profile.agencyName}” created on this browser.`);
+      return result;
+    },
+    [updateSettings],
+  );
+
+  const handleSignIn = useCallback((payload) => {
+    const result = signInProfile(payload);
+    if (!result.ok) return result;
+    setAgency(result.state);
+    setToast(`Welcome back, ${result.profile.name}.`);
+    return result;
+  }, []);
+
+  const handleGuest = useCallback(() => {
+    const result = startGuest();
+    setAgency(result.state);
+    setToast('Continuing as guest — progress saves to this browser.');
+    return result;
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    setAgency(signOutAgency());
+    setToast('Signed out of the local agency profile.');
+  }, []);
+
+  const handleImport = useCallback((text) => {
+    const result = importAgencyJSON(text);
+    if (result.ok) {
+      setAgency(result.state);
+      setToast(`Imported ${result.imported} agency profile${result.imported === 1 ? '' : 's'}.`);
+    }
+    return result;
+  }, []);
+
+  const enterGame = useCallback(() => navigate('/ksc'), [navigate]);
+
+  const agencyName = profile?.agencyName || (agency.guest ? 'Guest Agency' : 'Kerbal Space Center');
+
   const screen = useMemo(() => {
     switch (path) {
+      case '/':
+        return (
+          <MainMenu
+            agency={agency}
+            profile={profile}
+            guest={agency.guest}
+            saves={{ crafts: crafts.length, flights: flights.length }}
+            onStart={enterGame}
+            onCreate={handleCreate}
+            onSignIn={handleSignIn}
+            onGuest={handleGuest}
+            onSignOut={handleSignOut}
+            onImport={handleImport}
+            onExport={exportAgencyJSON}
+            onOpenSettings={() => navigate('/settings')}
+          />
+        );
+      case '/ksc':
+        return (
+          <SpaceCenter
+            settings={settings}
+            crafts={crafts}
+            flights={flights}
+            recordings={recordings}
+            agencyName={agencyName}
+            navigate={navigate}
+            updateSettings={updateSettings}
+            warp={settings.warp}
+            onWarpChange={(value) => updateSettings({ warp: value })}
+          />
+        );
       case '/vab':
         return (
           <Editor
@@ -204,26 +304,13 @@ export default function App() {
         return <Astronauts settings={settings} flights={flights} navigate={navigate} />;
       case '/map':
         return <MapScreen flights={flights} settings={settings} navigate={navigate} />;
-      case '/':
-        return (
-          <SpaceCenter
-            settings={settings}
-            crafts={crafts}
-            flights={flights}
-            recordings={recordings}
-            navigate={navigate}
-            updateSettings={updateSettings}
-            warp={settings.warp}
-            onWarpChange={(value) => updateSettings({ warp: value })}
-          />
-        );
       default:
         return (
           <div className="screen">
             <div className="empty-state">
               <h2>Unknown screen</h2>
               <p>That console does not exist. Head back to the Space Center.</p>
-              <button className="btn primary" onClick={() => navigate('/')}>
+              <button className="btn primary" onClick={() => navigate('/ksc')}>
                 Return to KSC
               </button>
             </div>
@@ -232,6 +319,9 @@ export default function App() {
     }
   }, [
     path,
+    agency,
+    agencyName,
+    profile,
     crafts,
     settings,
     flights,
@@ -247,18 +337,24 @@ export default function App() {
     updateTutorial,
     resetProgram,
     navigate,
+    enterGame,
+    handleCreate,
+    handleSignIn,
+    handleGuest,
+    handleSignOut,
+    handleImport,
   ]);
 
   return (
-    <div className={`app ${path === '/flight' ? 'app-flight' : ''}`}>
-      {path !== '/flight' && (
-        <TopBar route={path} settings={settings} navigate={navigate} />
-      )}
-      <main className="app-main">{screen}</main>
-      {path !== '/flight' && (
+    <div className={`app ${fullBleed ? 'app-full' : ''}`}>
+      {!fullBleed && <TopBar route={path} settings={settings} navigate={navigate} />}
+      <main className={`app-main ${fullBleed ? 'app-main-full' : ''}`}>{screen}</main>
+      {!fullBleed && (
         <footer className="app-footer">
           <span>Kerbal Space Center · reconstructed Vite + React + Three.js build</span>
-          <span className="footer-note">All crafts, contracts and flights are saved in this browser only.</span>
+          <span className="footer-note">
+            All crafts, contracts and flights are saved in this browser only.
+          </span>
         </footer>
       )}
       {toast && (
@@ -266,7 +362,7 @@ export default function App() {
           {toast}
         </div>
       )}
-      {!tutorial.dismissed && path !== '/flight' && (
+      {!tutorial.dismissed && !fullBleed && (
         <Tutorial tutorial={tutorial} onUpdate={updateTutorial} />
       )}
     </div>
