@@ -166,6 +166,7 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
   useEffect(() => {
     const scene = createHangarScene({
       container: containerRef.current,
+      quality: settings?.graphicsQuality || 'high',
       onSelectPart: (uid) => setSelectedUid(uid),
       onNodeClick: () => {
         const def = pendingRef.current;
