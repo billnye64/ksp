@@ -219,21 +219,26 @@ export default function OrbitalScene() {
     galaxy.rotation.x = 0.16;
     scene.add(galaxy);
 
-    // Kerbin filling the right half of the frame
+    // Kerbin filling the right half of the frame: fractal-noise continents,
+    // jagged coastlines, snow-capped ridges and ragged polar caps.
     const kerbin = new THREE.Mesh(
-      new THREE.SphereGeometry(11.4, 96, 64),
-      new THREE.MeshStandardMaterial({ map: kerbinTexture(), roughness: 0.92, metalness: 0.02 }),
+      new THREE.SphereGeometry(13, 128, 80),
+      new THREE.MeshStandardMaterial({
+        map: createKerbinTexture(),
+        roughness: 0.25,
+        metalness: 0.1,
+      }),
     );
-    kerbin.position.set(12.4, -2.2, -9);
+    kerbin.position.set(13.2, -3.6, -10);
     kerbin.rotation.z = 0.28;
     scene.add(kerbin);
 
     const clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(11.55, 96, 64),
+      new THREE.SphereGeometry(13 * 1.012, 96, 64),
       new THREE.MeshStandardMaterial({
-        map: cloudTexture(),
+        map: createCloudTexture(),
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.62,
         depthWrite: false,
         roughness: 1,
       }),
@@ -242,40 +247,8 @@ export default function OrbitalScene() {
     clouds.rotation.z = 0.28;
     scene.add(clouds);
 
-    // bright atmospheric limb along the curved horizon
-    const limb = new THREE.Mesh(
-      new THREE.SphereGeometry(11.9, 96, 64),
-      new THREE.ShaderMaterial({
-        uniforms: {
-          glow: { value: new THREE.Color('#5fb7ff') },
-          power: { value: 2.6 },
-        },
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vNormal = normalize(normalMatrix * normal);
-            vView = normalize(-mv.xyz);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 glow;
-          uniform float power;
-          varying vec3 vNormal;
-          varying vec3 vView;
-          void main() {
-            float fres = pow(1.0 - max(dot(vNormal, vView), 0.0), power);
-            gl_FragColor = vec4(glow, fres * 0.95);
-          }
-        `,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        side: THREE.BackSide,
-        depthWrite: false,
-      }),
-    );
+    // Soft Fresnel limb: sky-blue at the horizon, fading to nothing in space.
+    const limb = new THREE.Mesh(new THREE.SphereGeometry(13 * 1.045, 96, 64), createAtmosphereMaterial());
     limb.position.copy(kerbin.position);
     scene.add(limb);
 
@@ -287,11 +260,11 @@ export default function OrbitalScene() {
     mun.position.set(-27, 12, -70);
     scene.add(mun);
 
-    // foreground orbital booster drifting low over Kerbin, lower-right
+    // Prominent foreground orbital craft drifting low over Kerbin, lower-right.
     const craft = orbitalCraft();
-    craft.position.set(11.6, -9.4, 7.4);
+    craft.position.set(12.4, -9.2, 8.2);
     craft.rotation.set(0.1, -0.45, 0.16);
-    craft.scale.setScalar(1.15);
+    craft.scale.setScalar(1.42);
     scene.add(craft);
 
     const craftGlow = new THREE.PointLight('#9fd0ff', 6, 18);
@@ -309,8 +282,8 @@ export default function OrbitalScene() {
       last = now;
       kerbin.rotation.y += dt * 0.028;
       clouds.rotation.y += dt * 0.037;
-      craft.position.y = -9.4 + Math.sin(now * 0.00042) * 0.22;
-      craft.position.x = 11.6 + Math.cos(now * 0.00031) * 0.14;
+      craft.position.y = -9.2 + Math.sin(now * 0.00042) * 0.22;
+      craft.position.x = 12.4 + Math.cos(now * 0.00031) * 0.14;
       craft.rotation.z = 0.16 + Math.sin(now * 0.0005) * 0.03;
       craft.rotation.y = -0.45 + Math.sin(now * 0.00024) * 0.05;
       camera.position.x = Math.sin(now * 0.00008) * 0.5;
