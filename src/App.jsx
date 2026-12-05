@@ -181,7 +181,13 @@ export default function App() {
     return result;
   }, []);
 
-  const enterGame = useCallback(() => navigate('/ksc'), [navigate]);
+  const enterGame = useCallback(
+    (mode) => {
+      if (mode) updateSettings({ mode });
+      navigate('/ksc');
+    },
+    [navigate, updateSettings],
+  );
 
   const agencyName = profile?.agencyName || (agency.guest ? 'Guest Agency' : 'Kerbal Space Center');
 
@@ -194,6 +200,8 @@ export default function App() {
             profile={profile}
             guest={agency.guest}
             saves={{ crafts: crafts.length, flights: flights.length }}
+            settings={settings}
+            onUpdateSettings={updateSettings}
             onStart={enterGame}
             onCreate={handleCreate}
             onSignIn={handleSignIn}
@@ -201,7 +209,6 @@ export default function App() {
             onSignOut={handleSignOut}
             onImport={handleImport}
             onExport={exportAgencyJSON}
-            onOpenSettings={() => navigate('/settings')}
           />
         );
       case '/ksc':
