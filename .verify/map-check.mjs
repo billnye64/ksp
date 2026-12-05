@@ -36,8 +36,10 @@ body = await text();
 check(body.includes('KERBAL SPACE CENTER'), 'Space Center loaded');
 check(await page.evaluate(() => { const c = document.querySelector('canvas'); const r = c.getBoundingClientRect(); return r.width > innerWidth * 0.9 && r.height > innerHeight * 0.85; }), '3D canvas fills the viewport');
 
-check(await clickText('TRACKING'), 'Tracking opened');
-await page.waitForTimeout(1500);
+check(await clickText('TRACKING'), 'Tracking facility selected');
+await page.waitForTimeout(1200);
+check(await clickText('Enter facility'), 'Enter facility clicked');
+await page.waitForTimeout(2000);
 body = await text();
 check(/vessel registry/i.test(body), 'vessel registry visible');
 check(await clickText('Launch'), 'Launch clicked');
