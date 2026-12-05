@@ -4,6 +4,8 @@ import { OrbitCamera, createRenderer, disposeScene, resizeToDisplay } from '../l
 import { buildCraftObject, createFlagTexture } from '../lib/threeParts.js';
 import { starterRocket } from '../lib/craft.js';
 import { BUILDINGS, CORE_GROUND, ROADS, coastX } from '../data/buildings.js';
+import { createCampusCrew } from '../lib/campus.js';
+import { createWalker } from '../lib/kerbal.js';
 
 const WARP_CHOICES = [1, 10, 100];
 
@@ -874,17 +876,31 @@ function buildSky() {
  * component
  * ------------------------------------------------------------------ */
 
-export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange, flag, agencyName }) {
+export default function KSCScene({
+  onSelect,
+  selectedId,
+  warp = 1,
+  onWarpChange,
+  flag,
+  agencyName,
+  walkMode = false,
+  onWalkExit,
+  onWalkEnter,
+  onInspect,
+  onBoard,
+  onReady,
+}) {
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
   const labelRefs = useRef(new Map());
   const apiRef = useRef(null);
   const [hover, setHover] = useState(null);
+  const [walkActive, setWalkActive] = useState(false);
 
   // Keep the latest callbacks/selection in refs so the heavy scene setup below
   // runs once instead of rebuilding the whole peninsula on every selection.
   const propsRef = useRef({ onSelect, selectedId, warp });
-  propsRef.current = { onSelect, selectedId, warp };
+  propsRef.current = { onSelect, selectedId, warp, onWalkExit, onWalkEnter, onInspect, onBoard };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -976,6 +992,126 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       padRocket = null;
     }
 
+    // Ambient ground crew walking the campus roads, plaza and Crawlerway
+    const crew = createCampusCrew({ scene });
+
+    // Third-person walk controller (same one the hangar uses)
+    const walker = createWalker({
+      scene,
+      camera,
+      spawn: new THREE.Vector3(-92, CORE_GROUND, -44),
+      groundHeight: CORE_GROUND,
+      bounds: 460,
+    });
+    const walkState = { active: false };
+    const orbitApply = orbit.apply.bind(orbit);
+    orbit.apply = () => {
+      if (!walkState.active) orbitApply();
+    };
+
+    const padDef = BUILDINGS.find((b) => b.id === 'pad');
+
+    const inspectables = () => {
+      const list = BUILDINGS.map((def) => ({
+        id: def.id,
+        name: def.name,
+        kind: 'facility',
+        route: def.route,
+        position: new THREE.Vector3(def.position[0], CORE_GROUND, def.position[1]),
+        detail: `${def.status || 'Operational'} · ${def.staff || 'Crew on site'}`,
+      }));
+      if (padRocket) {
+        list.push({
+          id: 'pad-craft',
+          name: 'Vessel on the Launchpad',
+          kind: 'craft',
+          route: '/pad',
+          position: padRocket.position.clone(),
+          detail: 'Fuelled and vertical · Board to climb in',
+        });
+      }
+      return list.concat(crew.inspectTargets());
+    };
+
+    const nearestInspectable = () => {
+      const here = walker.state.pos;
+      let best = null;
+      let bestDist = 28;
+      inspectables().forEach((entry) => {
+        const dist = entry.position.distanceTo(here);
+        if (dist < bestDist) {
+          best = entry;
+          bestDist = dist;
+        }
+      });
+      return best;
+    };
+
+    const setWalk = (active, position) => {
+      walkState.active = !!active;
+      setWalkActive(!!active);
+      if (active) {
+        walker.enable(position || new THREE.Vector3(-92, CORE_GROUND, -44));
+        walker.kerbal.visible = true;
+      } else {
+        walker.disable();
+        orbitApply();
+      }
+      canvas.style.cursor = active ? 'crosshair' : 'grab';
+    };
+
+    const onWalkKey = (event) => {
+      if (!walkState.active) return;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (key === 'Escape') {
+        setWalk(false);
+        propsRef.current.onWalkExit?.();
+        return;
+      }
+      if (key === 'g') {
+        if (typeof walker.wave === 'function') walker.wave();
+        else walker.state.waveTimer = 1.6;
+        return;
+      }
+      if (key === 'e') {
+        const target = nearestInspectable();
+        propsRef.current.onInspect?.(
+          target || {
+            id: 'nothing-nearby',
+            name: 'Nothing nearby',
+            kind: 'empty',
+            detail: 'Walk closer to a facility, dish or vessel to inspect it.',
+          },
+        );
+        return;
+      }
+      if (key === 'b') {
+        const target = nearestInspectable();
+        if (target && target.route) propsRef.current.onBoard?.(target);
+        else
+          propsRef.current.onInspect?.({
+            id: 'no-door',
+            name: 'No doorway in range',
+            kind: 'empty',
+            detail: 'Walk up to a facility door or vessel before boarding.',
+          });
+      }
+    };
+    window.addEventListener('keydown', onWalkKey);
+
+    const onWalkWheel = (event) => {
+      if (!walkState.active) return;
+      event.preventDefault();
+      walker.state.zoom = Math.min(16, Math.max(2.2, walker.state.zoom + event.deltaY * 0.004));
+    };
+    canvas.addEventListener('wheel', onWalkWheel, { passive: false });
+
+    apiRef.current.setWalk = setWalk;
+    apiRef.current.scatterCrew = () =>
+      crew.scatter(
+        padDef ? new THREE.Vector3(padDef.position[0], CORE_GROUND, padDef.position[1]) : null,
+      );
+
     // Selection ring
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1, 1.12, 48),
@@ -1035,9 +1171,26 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
     const onPointerLeave = () => {
       pointerInside = false;
     };
-    const onClick = () => {
+    const onClick = (event) => {
       if (apiRef.current.dragged) {
         apiRef.current.dragged = false;
+        return;
+      }
+      if (walkState.active) {
+        const target = nearestInspectable();
+        if (target) propsRef.current.onInspect?.(target);
+        return;
+      }
+      // Clicking a walking Kerbal takes control of them
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      const hitCrew = crew.pick(ndc, camera);
+      if (hitCrew) {
+        setWalk(true, hitCrew.mesh.position.clone());
+        propsRef.current.onWalkEnter?.(hitCrew.index);
         return;
       }
       const id = pick();
@@ -1092,6 +1245,10 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       if (cloth) cloth.rotation.y = Math.sin(clock.t * 1.1) * 0.12;
 
       if (padRocket) padRocket.rotation.y = Math.sin(clock.t * 0.1) * 0.03;
+
+      // Living ground crew + walk controller
+      crew.update(dt);
+      if (walkState.active) walker.update(dt);
 
       // Selection ring follows the selected facility
       const selected = BUILDINGS.find((b) => b.id === propsRef.current.selectedId);
@@ -1165,6 +1322,10 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('click', onClick);
+      window.removeEventListener('keydown', onWalkKey);
+      canvas.removeEventListener('wheel', onWalkWheel);
+      crew.dispose();
+      if (typeof walker.dispose === 'function') walker.dispose();
       orbit.dispose();
       disposeScene(scene);
       renderer.dispose();
@@ -1175,6 +1336,15 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
   useEffect(() => {
     apiRef.current?.applyFlag?.(flag);
   }, [flag]);
+
+  useEffect(() => {
+    apiRef.current?.setWalk?.(walkMode);
+  }, [walkMode]);
+
+  useEffect(() => {
+    propsRef.current.onReady?.(apiRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div ref={wrapRef} className="ksc-scene ksc-scene-full">
@@ -1216,8 +1386,52 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
         ))}
       </div>
 
+      {walkActive ? (
+        <div className="ksc-walkhud">
+          <div className="ksc-walkhud-head">
+            <strong>CONTROLLING GENE KERMAN</strong>
+            <button type="button" onClick={() => onWalkExit?.()}>
+              EXIT WALK
+            </button>
+          </div>
+          <div className="ksc-walkhud-keys">
+            <span>
+              <kbd>W</kbd>
+              <kbd>A</kbd>
+              <kbd>S</kbd>
+              <kbd>D</kbd> Walk
+            </span>
+            <span>
+              <kbd>Shift</kbd> Sprint
+            </span>
+            <span>
+              <kbd>Space</kbd> Jump
+            </span>
+            <span>
+              <kbd>G</kbd> Wave
+            </span>
+            <span>
+              <kbd>E</kbd> Inspect
+            </span>
+            <span>
+              <kbd>B</kbd> Board
+            </span>
+            <span>
+              <kbd>Scroll</kbd> Zoom
+            </span>
+            <span>
+              <kbd>Esc</kbd> Exit walk
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <p className="ksc-hint">
-        Drag to orbit · scroll to zoom · click a facility{agencyName ? ` · ${agencyName}` : ''}
+        {walkActive
+          ? 'WASD walk · Shift sprint · Space jump · G wave · E inspect · B board · Esc exit'
+          : `Drag to orbit · scroll to zoom · click a facility or crew member${
+              agencyName ? ` · ${agencyName}` : ''
+            }`}
       </p>
     </div>
   );
