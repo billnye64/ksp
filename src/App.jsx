@@ -26,6 +26,7 @@ import SettingsScreen from './components/SettingsScreen.jsx';
 import Astronauts from './components/Astronauts.jsx';
 import MapScreen from './components/MapScreen.jsx';
 import Tutorial from './components/Tutorial.jsx';
+import Rover from './components/Rover.jsx';
 
 const TITLES = {
   '/': 'Main Menu',
@@ -44,10 +45,11 @@ const TITLES = {
   '/settings': 'Settings',
   '/astronauts': 'Astronaut Complex',
   '/map': 'Orbital Map',
+  '/rover': 'Rover Garage',
 };
 
 /** Screens that own the whole viewport (no global chrome). */
-const FULL_BLEED = new Set(['/', '/ksc', '/flight']);
+const FULL_BLEED = new Set(['/', '/ksc', '/flight', '/rover']);
 
 import { launchSiteFor } from './data/buildings.js';
 
@@ -262,6 +264,8 @@ export default function App() {
             navigate={navigate}
           />
         );
+      case '/rover':
+        return <Rover navigate={navigate} settings={settings} />;
       case '/flight':
         return launch ? (
           <Flight
