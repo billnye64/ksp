@@ -104,24 +104,20 @@ export default function FlightScene({ craft, state, view = 'chase' }) {
     scene.add(vessel);
 
     const plumes = [];
-    if (craft?.parts) {
-      craft.parts.forEach((part) => {
-        const entry = part.instance?.def || part.def;
-        if (!entry || !entry.thrust) return;
-        const plume = createPlume(entry.thrust);
-        const pos = part.position || { x: 0, y: 0, z: 0 };
-        const len = entry.length || 2;
-        if (isPlane) {
-          plume.position.set(pos.x + len / 2, pos.y + 0.1, pos.z);
-          plume.rotation.z = Math.PI / 2;
-        } else {
-          plume.position.set(pos.x, pos.y - len / 2, pos.z);
-        }
-        plume.visible = false;
-        model.add(plume);
-        plumes.push({ mesh: plume, stage: part.stage ?? 0 });
-      });
-    }
+    (model.userData.layout || []).forEach((entry) => {
+      if (!entry.def || !entry.def.thrust) return;
+      const plume = createPlume();
+      const len = entry.length || entry.height || 2;
+      if (isPlane) {
+        plume.position.set(entry.x + len / 2, entry.y + 0.1, entry.z || 0);
+        plume.rotation.z = Math.PI / 2;
+      } else {
+        plume.position.set(entry.x, entry.y - len / 2, entry.z || 0);
+      }
+      plume.visible = false;
+      model.add(plume);
+      plumes.push({ mesh: plume, stage: entry.stage ?? 0 });
+    });
 
     const chute = createParachute();
     chute.position.set(0, height + 2.5, 0);

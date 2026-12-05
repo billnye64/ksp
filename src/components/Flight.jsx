@@ -5,6 +5,9 @@ import {
   ChevronUp,
   Flag,
   Gauge,
+  LifeBuoy,
+  Plane,
+  Rocket,
   RotateCcw,
   Save,
   Zap,
@@ -388,7 +391,7 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
             </div>
 
             <div className="hud-actions">
-              <button className="btn ghost sm" onClick={() => navigate('/')}>
+              <button className="btn ghost sm" onClick={() => navigate('/ksc')}>
                 <ArrowLeft size={13} /> Space Center
               </button>
               <button className="btn ghost sm" onClick={revert}>
@@ -424,6 +427,31 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
             </div>
           </div>
         )}
+
+        <div className="flight-topbar" role="navigation" aria-label="Flight navigation">
+          <button type="button" className="flight-topbtn" onClick={() => navigate('/ksc')}>
+            <ArrowLeft size={13} /> Space Center
+          </button>
+          <button
+            type="button"
+            className="flight-topbtn"
+            onClick={() => navigate(craft.type === 'plane' ? '/sph' : '/vab')}
+          >
+            <Plane size={13} /> Revert to {craft.type === 'plane' ? 'SPH' : 'VAB'}
+          </button>
+          <button type="button" className="flight-topbtn" onClick={revert}>
+            <Rocket size={13} /> Revert to Launch
+          </button>
+          <button
+            type="button"
+            className="flight-topbtn"
+            onClick={() => navigate('/ksc')}
+            disabled={!ended}
+            title={ended ? 'Recover the crew and vessel' : 'Available once the vessel has landed or been lost'}
+          >
+            <LifeBuoy size={13} /> Recover Vessel
+          </button>
+        </div>
 
         <div className="pitch-dial" aria-hidden="true">
           <div className="dial-ring" />
@@ -479,7 +507,7 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
               <button className="btn" onClick={revert}>
                 <RotateCcw size={14} /> Fly again
               </button>
-              <button className="btn accent" onClick={() => navigate('/')}>
+              <button className="btn accent" onClick={() => navigate('/ksc')}>
                 Back to KSC
               </button>
             </div>

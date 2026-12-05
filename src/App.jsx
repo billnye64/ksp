@@ -223,6 +223,7 @@ export default function App() {
             updateSettings={updateSettings}
             warp={settings.warp}
             onWarpChange={(value) => updateSettings({ warp: value })}
+            onLaunch={startLaunch}
           />
         );
       case '/vab':
