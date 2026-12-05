@@ -48,10 +48,10 @@ export const BUILDINGS = [
     short: 'SPH',
     route: '/sph',
     kind: 'sph',
-    position: [10, 24],
+    position: [0, 60],
     size: [46, 18, 40],
     accent: '#62c9f5',
-    description: 'Barrel-roof hangar with control tower, taxiway and the coastal runway.',
+    description: 'Barrel-roof hangar with side control tower, taxiway and the coastal runway.',
     status: 'Operational',
     staff: '96 engineers',
   },
@@ -61,8 +61,8 @@ export const BUILDINGS = [
     short: 'Runway',
     route: '/runway',
     kind: 'runway',
-    position: [150, 46],
-    size: [300, 0.8, 28],
+    position: [95, 112],
+    size: [200, 0.8, 28],
     accent: '#62c9f5',
     description: 'East-west asphalt runway with threshold bars and approach lights over the coast.',
     status: 'Ready',
@@ -74,7 +74,7 @@ export const BUILDINGS = [
     short: 'Astronauts',
     route: '/astronauts',
     kind: 'astronaut',
-    position: [-70, 46],
+    position: [-80, 60],
     size: [40, 14, 26],
     accent: '#8fe36b',
     description: 'Crescent crew quarters with glass atrium and the flag plaza.',
@@ -156,15 +156,27 @@ export const BUILDING_MAP = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
  *  - taxiway : wide asphalt link from the SPH to the runway
  */
 export const ROADS = [
+  // The wide gravel Crawlerway: VAB out to the launch pad
   { from: [-90, -44], to: [130, -40], kind: 'gravel', width: 26 },
+  // VAB down to administration and mission control
   { from: [-90, -96], to: [-24, -116], kind: 'paved', width: 9 },
   { from: [-24, -116], to: [18, -120], kind: 'paved', width: 8 },
-  { from: [-24, -128], to: [-66, 30], kind: 'paved', width: 9 },
-  { from: [-66, 46], to: [10, 46], kind: 'paved', width: 9 },
-  { from: [10, 44], to: [58, 46], kind: 'taxiway', width: 16 },
+  // Administration north to the astronaut complex
+  { from: [-24, -128], to: [-64, 16], kind: 'paved', width: 9 },
+  { from: [-64, 16], to: [-80, 44], kind: 'paved', width: 9 },
+  // Astronaut complex across to the SPH
+  { from: [-58, 60], to: [-24, 60], kind: 'paved', width: 9 },
+  // SPH taxiway out to the runway
+  { from: [23, 60], to: [68, 60], kind: 'taxiway', width: 16 },
+  { from: [68, 60], to: [68, 96], kind: 'taxiway', width: 16 },
+  // Pad south to the tracking station
   { from: [130, -24], to: [120, -138], kind: 'paved', width: 9 },
+  // VAB west to R&D
   { from: [-90, -70], to: [-152, -12], kind: 'paved', width: 9 },
+  // Mission control to tracking
   { from: [18, -118], to: [112, -146], kind: 'paved', width: 8 },
+  // Flag plaza beside the VAB
+  { from: [-88, -76], to: [-42, -78], kind: 'paved', width: 6 },
 ];
 
 export const NAV_ITEMS = [
