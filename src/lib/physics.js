@@ -5,6 +5,37 @@ export const ATMOSPHERE_HEIGHT = 70000;
 export const ORBITAL_SPEED = 2280;
 export const WARP_STEPS = [1, 2, 5, 20, 100];
 
+/** Clean stage separation: axial ejection, collision grace, debris fade. */
+export const SEPARATION_AXIAL = 6.5;
+export const SEPARATION_RADIAL = 2.4;
+export const COLLISION_GRACE = 2;
+export const DEBRIS_FADE_DISTANCE = 15000;
+
+/** Kerbin system bodies used by the orbital map. */
+export const KERBIN_MU = 3.5316e12;
+export const MOONS = [
+  {
+    id: 'mun',
+    name: 'Mun',
+    radius: 200000,
+    orbitRadius: 12000000,
+    soi: 2429559,
+    period: 138984,
+    color: '#c8ccd4',
+    epochAngle: 0.9,
+  },
+  {
+    id: 'minmus',
+    name: 'Minmus',
+    radius: 60000,
+    orbitRadius: 47000000,
+    soi: 2247428,
+    period: 1077311,
+    color: '#9fe3c8',
+    epochAngle: 2.6,
+  },
+];
+
 const log = (state, message, kind = 'info') => {
   state.events = [...state.events, { t: state.t, message, kind }].slice(-24);
 };
@@ -48,6 +79,8 @@ export function createFlight(craft, options = {}) {
     warp: 1,
     events: [],
     runway: craft.type === 'plane',
+    debris: [],
+    lastSeparation: null,
   };
 }
 
@@ -65,6 +98,7 @@ export function advance(state, realDt, controls = {}) {
   };
   for (let i = 0; i < steps; i += 1) {
     integrate(next, dt, controls);
+    updateDebris(next, dt);
     if (next.status === 'landed' || next.status === 'crashed') break;
   }
   next.warp = warp;
@@ -212,6 +246,12 @@ function integrate(state, dt, controls) {
   }
 }
 
+/**
+ * Fire a decoupler. The spent stage is ejected straight backwards along the
+ * thrust axis (with a small outward kick for radial boosters), collision with
+ * the active vessel is disabled for two seconds, and the piece is tracked as
+ * debris until it fades out beyond 15 km.
+ */
 export function nextStage(state) {
   if (state.status !== 'flying') return state;
   const stage = state.stages[state.stageIndex];
@@ -220,12 +260,88 @@ export function nextStage(state) {
     ...state,
     stages: state.stages.map((s) => ({ ...s })),
     events: state.events,
+    debris: [...(state.debris || [])],
   };
+  const radial = Boolean(stage.radial);
+  const pitchRad = (next.pitch * Math.PI) / 180;
+  // thrust axis in the vertical / downrange plane
+  const axisV = Math.sin(pitchRad);
+  const axisH = Math.cos(pitchRad);
+  const outward = radial ? (next.stageIndex % 2 === 0 ? 1 : -1) * SEPARATION_RADIAL : 0;
+  const piece = {
+    id: `debris-${next.stageIndex}-${Math.round(next.t * 1000)}`,
+    stageIndex: next.stageIndex,
+    mass: Math.max(0.01, stage.dry || 0),
+    altitude: next.altitude,
+    downrange: next.downrange,
+    radial: 0,
+    // clean axial ejection: straight backwards along the thrust axis
+    verticalSpeed: next.verticalSpeed - axisV * SEPARATION_AXIAL,
+    horizontalSpeed: next.horizontalSpeed - axisH * SEPARATION_AXIAL,
+    radialSpeed: outward,
+    separatedAt: next.t,
+    ignoreVesselUntil: next.t + COLLISION_GRACE,
+    collisionDisabled: true,
+    distance: 0,
+    opacity: 1,
+    faded: false,
+  };
+  next.debris.push(piece);
+  next.lastSeparation = { ...piece };
+
   next.dryRemaining = Math.max(0, next.dryRemaining - stage.dry);
   next.mass = Math.max(0.001, next.mass - stage.dry);
   next.stageIndex = Math.min(state.stageIndex + 1, state.stages.length - 1);
-  log(next, `Stage ${state.stageIndex + 1} separated.`, 'info');
+  log(next, `Stage ${state.stageIndex + 1} separated cleanly.`, 'info');
   return next;
+}
+
+/** Advance spent stages; they fade out once they fall more than 15 km away. */
+function updateDebris(state, dt) {
+  if (!state.debris || state.debris.length === 0) return;
+  const alive = [];
+  for (const piece of state.debris) {
+    if (piece.faded) continue;
+    const altitude = Math.max(0, piece.altitude);
+    const g = 9.81 * Math.pow(KERBIN_RADIUS / (KERBIN_RADIUS + altitude), 2);
+    const inAir = altitude < ATMOSPHERE_HEIGHT;
+    const rho = inAir ? 1.225 * Math.exp(-altitude / 5600) : 0;
+    const speed = Math.hypot(piece.verticalSpeed, piece.horizontalSpeed);
+    const drag = (0.5 * rho * speed * speed * 1.2) / Math.max(1, piece.mass * 1000);
+    piece.verticalSpeed -= g * dt;
+    if (speed > 0.001) {
+      piece.verticalSpeed -= (drag * piece.verticalSpeed) / speed * dt;
+      piece.horizontalSpeed -= (drag * piece.horizontalSpeed) / speed * dt;
+    }
+    piece.altitude += piece.verticalSpeed * dt;
+    piece.downrange += piece.horizontalSpeed * dt;
+    piece.radial += (piece.radialSpeed || 0) * dt;
+    if (piece.altitude <= 0) {
+      piece.altitude = 0;
+      piece.verticalSpeed = 0;
+      piece.horizontalSpeed *= 0.35;
+      piece.radialSpeed = 0;
+    }
+    piece.collisionDisabled = state.t < piece.ignoreVesselUntil;
+    piece.distance = Math.hypot(
+      piece.altitude - state.altitude,
+      piece.downrange - state.downrange,
+      piece.radial || 0,
+    );
+    if (piece.distance > DEBRIS_FADE_DISTANCE) {
+      piece.faded = true;
+      piece.opacity = 0;
+      log(state, `Debris from stage ${piece.stageIndex + 1} faded past 15 km.`, 'info');
+      continue;
+    }
+    const fadeStart = DEBRIS_FADE_DISTANCE * 0.75;
+    piece.opacity = Math.max(
+      0,
+      Math.min(1, 1 - (piece.distance - fadeStart) / (DEBRIS_FADE_DISTANCE - fadeStart)),
+    );
+    alive.push(piece);
+  }
+  state.debris = alive;
 }
 
 export function telemetry(state) {
@@ -261,6 +377,10 @@ export function telemetry(state) {
     events: state.events,
     chuteDeployed: state.chuteDeployed,
     reachedOrbit: state.reachedOrbit,
+    debris: state.debris || [],
+    debrisActive: (state.debris || []).filter((piece) => !piece.faded).length,
+    debrisCollisionDisabled: (state.debris || []).some((piece) => piece.collisionDisabled),
+    lastSeparation: state.lastSeparation || null,
     inSpace: state.altitude >= ATMOSPHERE_HEIGHT,
   };
 }
