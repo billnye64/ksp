@@ -165,6 +165,13 @@ export default function SpaceCenter({
             </button>
             <button
               type="button"
+              className="ksc-nav-btn ksc-rover-btn"
+              onClick={() => navigate('/rover')}
+            >
+              DRIVE ROVER
+            </button>
+            <button
+              type="button"
               className="ksc-nav-btn ksc-nav-icon"
               onClick={() => navigate('/settings')}
               aria-label="Settings"
