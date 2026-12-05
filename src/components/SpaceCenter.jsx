@@ -97,6 +97,7 @@ export default function SpaceCenter({
         }}
         flag={settings.flag}
         agencyName={agencyName}
+        quality={settings.graphicsQuality || 'high'}
         walkMode={walkActive}
         onReady={(api) => {
           sceneApi.current = api;
