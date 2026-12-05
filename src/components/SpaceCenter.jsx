@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Coins,
@@ -33,6 +33,10 @@ export default function SpaceCenter({
 }) {
   const [selected, setSelected] = useState(selectedId || 'vab');
   const [listOpen, setListOpen] = useState(false);
+  const [walkActive, setWalkActive] = useState(false);
+  const [inspect, setInspect] = useState(null);
+  const [igniteNote, setIgniteNote] = useState('');
+  const sceneApi = useRef(null);
   const building = BUILDINGS.find((b) => b.id === selected) || BUILDINGS[0];
 
   const completed = settings.completedMissions.length;
@@ -49,6 +53,20 @@ export default function SpaceCenter({
 
   const navItems = NAV_ITEMS.filter((item) => item.route !== '/ksc');
 
+  // Entering the Launchpad with a fuelled vessel scatters the ground crew.
+  const handleEnter = () => {
+    if (building.id === 'pad') {
+      sceneApi.current?.scatterCrew?.();
+      setIgniteNote('Pad ignition · ground crew scattering to the perimeter');
+      window.setTimeout(() => {
+        setIgniteNote('');
+        navigate(building.route);
+      }, 850);
+      return;
+    }
+    navigate(building.route);
+  };
+
   return (
     <div className="ksc-shell ksc-shell-full">
       <KSCScene
@@ -61,6 +79,18 @@ export default function SpaceCenter({
         }}
         flag={settings.flag}
         agencyName={agencyName}
+        walkMode={walkActive}
+        onReady={(api) => {
+          sceneApi.current = api;
+        }}
+        onWalkExit={() => setWalkActive(false)}
+        onWalkEnter={() => setWalkActive(true)}
+        onInspect={(target) => setInspect(target)}
+        onBoard={(target) => {
+          setInspect(target);
+          setWalkActive(false);
+          if (target?.route) navigate(target.route);
+        }}
       />
 
       <div className="ksc-overlay">
@@ -107,6 +137,16 @@ export default function SpaceCenter({
             ))}
             <button
               type="button"
+              className={`ksc-nav-btn ksc-walk-btn ${walkActive ? 'active' : ''}`}
+              onClick={() => {
+                setWalkActive((open) => !open);
+                setInspect(null);
+              }}
+            >
+              {walkActive ? 'EXIT WALK' : 'WALK AS KERBAL'}
+            </button>
+            <button
+              type="button"
               className="ksc-nav-btn ksc-nav-icon"
               onClick={() => navigate('/settings')}
               aria-label="Settings"
@@ -136,7 +176,7 @@ export default function SpaceCenter({
             <span className="ksc-status">{building.status || 'Operational'}</span>
             <span className="ksc-contracts-chip">{activeContracts} open contracts</span>
           </div>
-          <button type="button" className="ksc-enter" onClick={() => navigate(building.route)}>
+          <button type="button" className="ksc-enter" onClick={handleEnter}>
             Enter facility <ArrowRight size={15} />
           </button>
 
@@ -156,6 +196,27 @@ export default function SpaceCenter({
             </div>
           ) : null}
         </aside>
+        {inspect ? (
+          <aside className="hud-panel ksc-inspect" aria-label="Inspection">
+            <div className="ksc-select-head">
+              <span className="ksc-panel-title">
+                {inspect.kind === 'craft' ? 'VESSEL' : inspect.kind === 'kerbal' ? 'CREW' : 'FACILITY'}
+              </span>
+              <button type="button" className="ksc-link" onClick={() => setInspect(null)}>
+                Close
+              </button>
+            </div>
+            <h2>{inspect.name}</h2>
+            <p className="ksc-facility-desc">{inspect.detail}</p>
+            {inspect.route ? (
+              <button type="button" className="ksc-enter" onClick={() => onBoard?.(inspect)}>
+                Board <ArrowRight size={15} />
+              </button>
+            ) : null}
+          </aside>
+        ) : null}
+
+        {igniteNote ? <div className="ksc-ignite-note">{igniteNote}</div> : null}
       </div>
     </div>
   );
