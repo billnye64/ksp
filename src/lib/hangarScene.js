@@ -173,15 +173,16 @@ const box = (w, h, d, color, options) => new THREE.Mesh(new THREE.BoxGeometry(w,
 
 const CRAFT_ORIGIN = new THREE.Vector3(0, 0, 0);
 
-export function createHangarScene({ container, onSelectPart, onNodeClick, onWalkExit, onInspect }) {
+export function createHangarScene({ container, onSelectPart, onNodeClick, onWalkExit, onInspect, quality = 'high' }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#8fb8d4');
   scene.fog = new THREE.Fog('#a9c3d4', 70, 190);
 
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 600);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-  renderer.shadowMap.enabled = true;
+  const lowQuality = quality === 'low';
+  const renderer = new THREE.WebGLRenderer({ antialias: !lowQuality, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.shadowMap.enabled = !lowQuality;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // The hangar is static apart from the crew, so the shadow map is refreshed a
   // few times a second instead of being re-rendered on every frame.
@@ -201,7 +202,7 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
 
   const sun = new THREE.DirectionalLight('#fff3d6', 2.5);
   sun.position.set(6, 26, 42);
-  sun.castShadow = true;
+  sun.castShadow = !lowQuality;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 120;
