@@ -1455,3 +1455,106 @@
   padding-left: 9px;
   font-family: var(--font-body);
 }
+
+/* ---- campus walk mode + inspection (KSC) ---- */
+.ksc-walk-btn.active {
+  background: #1f6feb;
+  border-color: #58a6ff;
+  color: #ffffff;
+}
+
+.ksc-walkhud {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 9;
+  transform: translateX(-50%);
+  min-width: 480px;
+  padding: 8px 10px;
+  background: rgba(13, 17, 23, 0.95);
+  border: 1px solid #388bfd;
+  border-radius: 9px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.ksc-walkhud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.ksc-walkhud-head strong {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #f0c936;
+}
+
+.ksc-walkhud-head button {
+  padding: 3px 8px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #ffa198;
+  background: #161b22;
+  border: 1px solid #f85149;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ksc-walkhud-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.ksc-walkhud-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  color: #9fb0bd;
+}
+
+.ksc-walkhud-keys kbd {
+  padding: 1px 4px;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  color: #e6edf3;
+  background: #21262d;
+  border: 1px solid #484f58;
+  border-radius: 3px;
+}
+
+.ksc-inspect {
+  position: absolute;
+  left: 14px;
+  bottom: 74px;
+  z-index: 9;
+  width: 268px;
+  padding: 10px;
+  border-color: #f0c936 !important;
+}
+
+.ksc-ignite-note {
+  position: absolute;
+  left: 50%;
+  top: 78px;
+  z-index: 10;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffd8a8;
+  background: rgba(187, 128, 9, 0.22);
+  border: 1px solid rgba(224, 168, 0, 0.55);
+  border-radius: 20px;
+}
+
+@media (max-width: 900px) {
+  .ksc-walkhud {
+    min-width: 0;
+    width: 92vw;
+  }
+}
