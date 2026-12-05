@@ -2223,3 +2223,89 @@
     transform-origin: bottom right;
   }
 }
+
+/* ---------------------------------------------------------------- *
+ * Space Center hint badge
+ * Previously index.css pinned it to top:14px while menu.css pinned
+ * bottom:8px, so the pill stretched from the top bar to the bottom of
+ * the viewport. Pin it once, as a slim single-line badge.
+ * ---------------------------------------------------------------- */
+.ksc-scene-full {
+  display: block;
+}
+
+.ksc-scene-full .ksc-hint,
+.ksc-hint {
+  position: absolute;
+  top: 64px;
+  left: 16px;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  max-height: 32px;
+  max-width: min(720px, calc(100vw - 32px));
+  margin: 0;
+  padding: 5px 12px;
+  line-height: 1.4;
+  border-radius: 999px;
+  background: rgba(15, 20, 26, 0.88);
+  border: 1px solid #30363d;
+  color: #dbe8f2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 12;
+}
+
+/* ---------------------------------------------------------------- *
+ * Flight top navigation bar (Space Center / Revert / Recover)
+ * ---------------------------------------------------------------- */
+.flight-topbar {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-width: calc(100vw - 32px);
+}
+
+.flight-topbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e6edf3;
+  background: rgba(15, 20, 26, 0.9);
+  border: 1px solid #30363d;
+  border-radius: 7px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.flight-topbtn:hover:not(:disabled) {
+  border-color: #58a6ff;
+  background: rgba(24, 34, 46, 0.95);
+  color: #ffffff;
+}
+
+.flight-topbtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Keep the flight HUD clear of the new top bar. */
+.flight-main .hud {
+  padding-top: 56px;
+}
