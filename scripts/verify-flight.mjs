@@ -18,7 +18,7 @@ const check = (name, condition, detail = '') => {
 const rocket = starterRocket();
 const stats = computeStats(rocket);
 check('starter rocket has staged parts', stats.stages.length >= 2, `${stats.stages.length} stages`);
-check('starter rocket has positive delta-v', stats.deltaV > 1500, `${Math.round(stats.deltaV)} m/s`);
+check('starter rocket has positive delta-v', stats.totalDeltaV > 1500, `${Math.round(stats.totalDeltaV)} m/s`);
 check('starter rocket has a crewed pod', stats.crew >= 1, `${stats.crew} crew`);
 
 const plane = starterPlane();
@@ -31,14 +31,16 @@ let state = createFlight(rocket, { startAltitude: 0 });
 check('flight starts on the pad', telemetry(state).altitude === 0);
 check('flight starts with full stages', state.stageIndex === 0);
 
-const startFuel = telemetry(state).fuelRemaining;
+const fuelOf = (s) => s.stages.reduce((sum, st) => sum + st.fuelRemaining, 0);
+const startFuel = fuelOf(state);
 for (let i = 0; i < 20; i += 1) {
   state = advance(state, 0.1, { throttle: 1, pitch: 80, warp: 1 });
 }
 const t1 = telemetry(state);
 check('altitude increases under thrust', t1.altitude > 5, `${t1.altitude.toFixed(1)} m`);
 check('speed increases under thrust', t1.speed > 10, `${t1.speed.toFixed(1)} m/s`);
-check('propellant is consumed', t1.fuelRemaining < startFuel, `${t1.fuelRemaining.toFixed(2)} t left`);
+check('propellant is consumed', fuelOf(state) < startFuel, `${fuelOf(state).toFixed(2)} t left`);
+check('remaining delta-v shrinks as fuel burns', t1.remainingDV < stats.totalDeltaV, `${Math.round(t1.remainingDV)} m/s left`);
 
 // --- staging -------------------------------------------------------------
 const massBefore = state.mass;
