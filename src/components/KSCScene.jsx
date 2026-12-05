@@ -881,6 +881,11 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
   const apiRef = useRef(null);
   const [hover, setHover] = useState(null);
 
+  // Keep the latest callbacks/selection in refs so the heavy scene setup below
+  // runs once instead of rebuilding the whole peninsula on every selection.
+  const propsRef = useRef({ onSelect, selectedId, warp });
+  propsRef.current = { onSelect, selectedId, warp };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -1033,7 +1038,7 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
         return;
       }
       const id = pick();
-      if (id) onSelect?.(id);
+      if (id) propsRef.current.onSelect?.(id);
     };
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
@@ -1052,7 +1057,7 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       clock.t += dt;
-      const warpNow = Math.max(1, warp);
+      const warpNow = Math.max(1, propsRef.current.warp);
 
       resizeToDisplay(renderer, camera, canvas);
 
@@ -1086,7 +1091,7 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       if (padRocket) padRocket.rotation.y = Math.sin(clock.t * 0.1) * 0.03;
 
       // Selection ring follows the selected facility
-      const selected = BUILDINGS.find((b) => b.id === selectedId);
+      const selected = BUILDINGS.find((b) => b.id === propsRef.current.selectedId);
       if (selected) {
         const radius = Math.max(selected.size[0], selected.size[2]) * 0.62 + 6;
         ring.visible = true;
@@ -1157,7 +1162,7 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       renderer.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onSelect, selectedId, warp]);
+  }, []);
 
   useEffect(() => {
     apiRef.current?.applyFlag?.(flag);
