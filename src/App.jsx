@@ -31,7 +31,9 @@ const TITLES = {
   '/': 'Main Menu',
   '/ksc': 'Space Center',
   '/vab': 'Vehicle Assembly Building',
+  '/pad': 'Launch Pad',
   '/sph': 'Spaceplane Hangar',
+  '/runway': 'Runway',
   '/flight': 'Flight',
   '/tracking': 'Tracking Station',
   '/missions': 'Mission Control',
@@ -217,6 +219,7 @@ export default function App() {
           />
         );
       case '/vab':
+      case '/pad':
         return (
           <Editor
             key="vab"
@@ -230,6 +233,7 @@ export default function App() {
           />
         );
       case '/sph':
+      case '/runway':
         return (
           <Editor
             key="sph"
