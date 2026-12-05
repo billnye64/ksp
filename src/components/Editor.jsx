@@ -40,7 +40,7 @@ const TABS = [
   { id: 'struct', label: 'STRUCT', cats: ['structure', 'decouplers'] },
   { id: 'aero', label: 'AERO', cats: ['aero', 'wings', 'intakes', 'parachutes'] },
   { id: 'ground', label: 'GROUND', cats: ['utility'] },
-  { id: 'rovers', label: 'ROVERS', cats: ['gear'] },
+  { id: 'rovers', label: 'ROVERS', cats: ['rovers', 'gear'] },
   { id: 'sci', label: 'SCI', cats: ['science'] },
 ];
 
