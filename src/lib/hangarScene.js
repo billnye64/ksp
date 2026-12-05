@@ -180,9 +180,13 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
 
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 600);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // The hangar is static apart from the crew, so the shadow map is refreshed a
+  // few times a second instead of being re-rendered on every frame.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
@@ -198,7 +202,7 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
   const sun = new THREE.DirectionalLight('#fff3d6', 2.5);
   sun.position.set(6, 26, 42);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 120;
   sun.shadow.camera.left = -40;
@@ -940,10 +944,27 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
   /* ---------------------------------- loop -------------------------------- */
   let raf = 0;
   let last = performance.now();
+  let lastShadow = 0;
+  let frameAvg = 16;
+  let frameSamples = 0;
+  let degradeStep = 0;
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const now = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000);
+
+    // Adaptive quality: on software rasterisation or a low-end GPU drop
+    // resolution first and then shadows, so UI clicks stay responsive.
+    frameAvg = frameAvg * 0.85 + Math.min(400, now - last) * 0.15;
+    if (frameSamples < 1000) frameSamples += 1;
+    if (frameSamples > 20 && degradeStep === 0 && frameAvg > 60) {
+      degradeStep = 1;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * 0.75);
+    } else if (degradeStep === 1 && frameAvg > 70) {
+      degradeStep = 2;
+      renderer.shadowMap.enabled = false;
+    }
+
     last = now;
 
     updateCrew(dt);
@@ -957,6 +978,10 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
       );
       camera.position.lerp(targetPos, Math.min(1, dt * 6));
       camera.lookAt(cameraState.target);
+    }
+    if (renderer.shadowMap.enabled && now - lastShadow > 200) {
+      lastShadow = now;
+      renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, camera);
   };
