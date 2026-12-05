@@ -191,7 +191,7 @@ export default function FlightScene({ craft, state, view = 'chase' }) {
       model.rotation.z = -tilt * 0.9;
       model.rotation.y = Math.sin(now * 0.0004) * 0.04;
 
-      orbit.tick(dt);
+      orbit.apply();
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
