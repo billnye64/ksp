@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
+import { createAtmosphereMaterial, createCloudTexture, createKerbinTexture } from '../lib/kerbin.js';
 
 /* ------------------------------------------------------------------ textures */
 
@@ -17,109 +18,6 @@ function hashNoise(seed) {
     s = (s * 1664525 + 1013904223) % 4294967296;
     return s / 4294967296;
   };
-}
-
-/** Deep blue oceans, green/tan continents, polar ice. */
-function kerbinTexture() {
-  const { el, ctx } = canvas2d(1024, 512);
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#1d4f86');
-  grad.addColorStop(0.5, '#1b5fa3');
-  grad.addColorStop(1, '#173f72');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 512);
-
-  // ocean depth variation
-  const rand = hashNoise(7);
-  for (let i = 0; i < 220; i += 1) {
-    const x = rand() * 1024;
-    const y = rand() * 512;
-    const r = 24 + rand() * 90;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(46,128,190,0.22)');
-    g.addColorStop(1, 'rgba(46,128,190,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // continent blobs
-  const land = [
-    [210, 150, 92], [300, 205, 74], [430, 130, 66], [520, 235, 88],
-    [690, 165, 78], [770, 250, 70], [880, 145, 62], [120, 300, 60],
-    [610, 330, 66], [340, 340, 54], [960, 320, 46], [70, 190, 40],
-  ];
-  const greens = ['#5f8f45', '#6f9c4a', '#7f9e56', '#8b9a54'];
-  for (const [cx, cy, r] of land) {
-    for (let k = 0; k < 26; k += 1) {
-      const a = rand() * Math.PI * 2;
-      const d = rand() * r;
-      const x = cx + Math.cos(a) * d;
-      const y = cy + Math.sin(a) * d * 0.62;
-      const rr = 14 + rand() * 34;
-      ctx.fillStyle = greens[Math.floor(rand() * greens.length)];
-      ctx.globalAlpha = 0.55 + rand() * 0.4;
-      ctx.beginPath();
-      ctx.arc(x, y, rr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
-
-  // tan deserts / highlands
-  for (let i = 0; i < 90; i += 1) {
-    const x = rand() * 1024;
-    const y = 60 + rand() * 392;
-    const r = 8 + rand() * 26;
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(196,178,120,0.5)' : 'rgba(150,140,92,0.42)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // polar ice caps
-  const north = ctx.createLinearGradient(0, 0, 0, 70);
-  north.addColorStop(0, 'rgba(238,248,255,0.95)');
-  north.addColorStop(1, 'rgba(238,248,255,0)');
-  ctx.fillStyle = north;
-  ctx.fillRect(0, 0, 1024, 70);
-  const south = ctx.createLinearGradient(0, 512, 0, 442);
-  south.addColorStop(0, 'rgba(238,248,255,0.95)');
-  south.addColorStop(1, 'rgba(238,248,255,0)');
-  ctx.fillStyle = south;
-  ctx.fillRect(0, 442, 1024, 70);
-
-  const tex = new THREE.CanvasTexture(el);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  return tex;
-}
-
-/** Soft swirled cloud bands with transparent gaps. */
-function cloudTexture() {
-  const { el, ctx } = canvas2d(1024, 512);
-  ctx.clearRect(0, 0, 1024, 512);
-  const rand = hashNoise(19);
-  for (let band = 0; band < 9; band += 1) {
-    const y = 60 + band * 44 + rand() * 18;
-    for (let i = 0; i < 26; i += 1) {
-      const x = rand() * 1024;
-      const w = 40 + rand() * 120;
-      const h = 6 + rand() * 16;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, w);
-      g.addColorStop(0, `rgba(255,255,255,${0.5 + rand() * 0.4})`);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, w, h, rand() * 0.4 - 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(el);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  return tex;
 }
 
 /** Diagonal Milky Way band: soft nebula dust plus dense star specks. */
