@@ -1,33 +1,35 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitCamera, createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
-import {
-  buildCraftObject,
-  craftBounds,
-  createParachute,
-  createPlume,
-} from '../lib/threeParts.js';
+import { buildCraftObject, createParachute, createPlume } from '../lib/threeParts.js';
+import { buildCampusWorld } from './KSCScene.jsx';
+import { launchSiteFor } from '../data/buildings.js';
 
-const SKY_LOW = new THREE.Color('#7fb6d6');
+const SKY_LOW = new THREE.Color('#8fc4e2');
 const SKY_HIGH = new THREE.Color('#05080d');
 
 function starField() {
-  const geometry = new THREE.BufferGeometry();
-  const count = 1200;
+  const count = 1400;
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i += 1) {
-    const r = 2600 + Math.random() * 900;
+    const radius = 2600;
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.acos(2 * Math.random() - 1);
-    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * 0.9 + 200;
-    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = Math.abs(radius * Math.cos(phi)) * 0.9;
+    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
   }
+  const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(
-    geometry,
-    new THREE.PointsMaterial({ color: '#dff2ff', size: 9, sizeAttenuation: true, transparent: true, opacity: 0 }),
-  );
+  const material = new THREE.PointsMaterial({
+    color: '#e9f2ff',
+    size: 7,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  return new THREE.Points(geometry, material);
 }
 
 export default function FlightScene({ craft, state, view = 'chase' }) {
@@ -44,175 +46,157 @@ export default function FlightScene({ craft, state, view = 'chase' }) {
     const container = containerRef.current;
     if (!canvas || !container) return undefined;
 
+    const isPlane = craft?.type === 'plane';
+    // VAB builds launch from the pad, SPH builds from the west end of the runway.
+    const site = launchSiteFor(craft);
+
     const renderer = createRenderer(canvas);
+    renderer.shadowMap.enabled = false;
+
     const scene = new THREE.Scene();
     scene.background = SKY_LOW.clone();
 
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.2, 12000);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 6000);
     const orbit = new OrbitCamera(camera, canvas, {
-      distance: 32,
-      minDistance: 12,
-      maxDistance: 140,
-      theta: 0.9,
-      phi: 1.16,
+      distance: 30,
+      minDistance: 8,
+      maxDistance: 420,
+      theta: isPlane ? -Math.PI / 2 + 0.5 : 0.9,
+      phi: 1.18,
       target: new THREE.Vector3(0, 5, 0),
-      maxPhi: 1.42,
-      autoRotate: view === 'orbit' ? 0.28 : 0.06,
+      maxPhi: 1.45,
     });
 
-    scene.add(new THREE.HemisphereLight('#cfe9f7', '#1b2a24', 1.25));
-    const sun = new THREE.DirectionalLight('#fff3d6', 2.0);
-    sun.position.set(60, 90, 40);
+    scene.add(new THREE.HemisphereLight('#d6ecfa', '#3c5a38', 1.15));
+    const sun = new THREE.DirectionalLight('#fff4dc', 2.1);
+    sun.position.set(160, 220, 120);
     scene.add(sun);
-    const fill = new THREE.DirectionalLight('#8fe36b', 0.45);
-    fill.position.set(-40, 20, -30);
-    scene.add(fill);
+    const bounce = new THREE.DirectionalLight('#9fe08a', 0.35);
+    bounce.position.set(-120, 30, -90);
+    scene.add(bounce);
+
+    /* The full daylight Kerbal Space Center peninsula, shifted so the active
+       launch site sits at the world origin directly under the vessel. */
+    const world = buildCampusWorld();
+    world.position.set(-site.position[0], -site.position[1], -site.position[2]);
+    scene.add(world);
 
     const stars = starField();
     scene.add(stars);
 
-    const groundGroup = new THREE.Group();
-    scene.add(groundGroup);
-
-    const terrain = new THREE.Mesh(
-      new THREE.PlaneGeometry(60000, 60000),
-      new THREE.MeshStandardMaterial({ color: '#22352c', roughness: 1 }),
-    );
-    terrain.rotation.x = -Math.PI / 2;
-    terrain.receiveShadow = true;
-    groundGroup.add(terrain);
-
-    const grid = new THREE.GridHelper(60000, 120, '#2f443c', '#243730');
-    grid.position.y = 0.05;
-    groundGroup.add(grid);
-
-    const padDeck = new THREE.Mesh(
-      new THREE.CylinderGeometry(14, 16, 1.4, 26),
-      new THREE.MeshStandardMaterial({ color: '#4a5254', roughness: 0.9 }),
-    );
-    padDeck.position.y = 0.7;
-    groundGroup.add(padDeck);
-
-    const tower = new THREE.Group();
-    for (let i = 0; i < 3; i += 1) {
-      const leg = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 34, 0.8),
-        new THREE.MeshStandardMaterial({ color: '#8d9497', metalness: 0.5, roughness: 0.5 }),
-      );
-      leg.position.set(10 + i * 1.6, 17, -6);
-      tower.add(leg);
-    }
-    for (let i = 0; i < 9; i += 1) {
-      const arm = new THREE.Mesh(
-        new THREE.BoxGeometry(5, 0.4, 0.4),
-        new THREE.MeshStandardMaterial({ color: '#7c8487', metalness: 0.4 }),
-      );
-      arm.position.set(9, 4 + i * 3.6, -6);
-      tower.add(arm);
-    }
-    groundGroup.add(tower);
-
+    /* ---------------------------------------------------------- vessel */
+    const vessel = new THREE.Group();
     const model = craft ? buildCraftObject(craft) : new THREE.Group();
-    scene.add(model);
+    vessel.add(model);
+    model.updateMatrixWorld(true);
 
-    const bounds = craft ? craftBounds(craft) : { height: 8, centerY: 4 };
-    const height = Math.max(bounds.height || 8, 3);
-    orbit.target.set(0, height * 0.55, 0);
-    orbit.distance = Math.max(18, height * 2.1);
+    const bounds = new THREE.Box3().setFromObject(model);
+    const minY = Number.isFinite(bounds.min.y) ? bounds.min.y : 0;
+    const maxY = Number.isFinite(bounds.max.y) ? bounds.max.y : minY + 4;
+    const height = Math.max(2.5, maxY - minY);
+    const span = Math.max(
+      2.5,
+      (Number.isFinite(bounds.max.x) ? bounds.max.x : 1.5) -
+        (Number.isFinite(bounds.min.x) ? bounds.min.x : -1.5),
+    );
+    // Lowest bounding-box point sits exactly on the pad deck / runway surface.
+    model.position.y = -minY;
+    scene.add(vessel);
 
     const plumes = [];
-    const layout = model.userData.layout || [];
-    for (const entry of layout) {
-      if (!entry.def || !(entry.def.thrust > 0)) continue;
-      const plume = createPlume(entry.def.category === 'srbs' ? '#ffd27a' : '#ffb15c');
-      if (craft?.type === 'plane') {
-        plume.position.set(entry.x + (entry.length || 1) / 2, entry.y, entry.z);
-        plume.rotation.z = -Math.PI / 2;
-      } else {
-        plume.position.set(entry.x, entry.y - (entry.height || 1) / 2, entry.z);
-        plume.rotation.x = Math.PI;
-      }
-      plume.visible = false;
-      model.add(plume);
-      plumes.push(plume);
+    if (craft?.parts) {
+      craft.parts.forEach((part) => {
+        const entry = part.instance?.def || part.def;
+        if (!entry || !entry.thrust) return;
+        const plume = createPlume(entry.thrust);
+        const pos = part.position || { x: 0, y: 0, z: 0 };
+        const len = entry.length || 2;
+        if (isPlane) {
+          plume.position.set(pos.x + len / 2, pos.y + 0.1, pos.z);
+          plume.rotation.z = Math.PI / 2;
+        } else {
+          plume.position.set(pos.x, pos.y - len / 2, pos.z);
+        }
+        plume.visible = false;
+        model.add(plume);
+        plumes.push({ mesh: plume, stage: part.stage ?? 0 });
+      });
     }
 
     const chute = createParachute();
-    chute.position.set(0, height * 0.5 + 4, 0);
+    chute.position.set(0, height + 2.5, 0);
     chute.visible = false;
-    model.add(chute);
+    vessel.add(chute);
+
+    orbit.target.set(0, height * 0.5, 0);
+    orbit.distance = Math.max(isPlane ? 24 : 18, height * 1.9, span * 1.7);
+    orbit.apply();
+
+    const resize = () => resizeToDisplay(renderer, camera, container);
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
 
     let raf = 0;
     let last = performance.now();
-
-    const resizeObserver = new ResizeObserver(() => resizeToDisplay(renderer, camera, canvas));
-    resizeObserver.observe(container);
-    resizeToDisplay(renderer, camera, canvas);
-
-    const skyLow = SKY_LOW.clone();
-    const skyHigh = SKY_HIGH.clone();
+    let disposed = false;
 
     const tick = () => {
+      if (disposed) return;
+      raf = requestAnimationFrame(tick);
       const now = performance.now();
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      const s = stateRef.current;
-      const altitude = s?.altitude || 0;
-      const spaceT = Math.min(1, Math.max(0, (altitude - 18000) / 52000));
 
-      scene.background.copy(skyLow).lerp(skyHigh, spaceT);
-      stars.material.opacity = Math.max(0, spaceT - 0.15);
-      groundGroup.position.y = -altitude;
+      const s = stateRef.current || {};
+      const altitude = Math.max(0, s.altitude || 0);
+      const spaceT = Math.min(1, Math.max(0, (altitude - 16000) / 48000));
 
-      const throttle = s?.throttle ?? 0;
-      const stage = s?.stages?.[s?.stageIndex ?? 0];
-      const burning = s?.status === 'flying' && throttle > 0.02 && (stage?.fuelRemaining ?? 0) > 0;
-      for (const plume of plumes) {
-        plume.visible = !!burning;
-        if (burning) {
-          const flicker = 0.85 + Math.sin(now * 0.03) * 0.12;
-          plume.scale.set(
-            0.7 + throttle * 0.5,
-            (0.6 + throttle * 1.5) * flicker,
-            0.7 + throttle * 0.5,
-          );
-        }
-      }
+      scene.background.copy(SKY_LOW).lerp(SKY_HIGH, spaceT);
+      stars.material.opacity = Math.max(0, spaceT - 0.12);
 
-      if (s?.chuteDeployed) {
-        chute.visible = true;
-        const inflate = s.chuteTimer > 0 ? 0.4 + (1.5 - s.chuteTimer) / 2.2 : 1;
-        chute.scale.setScalar(Math.min(1.15, inflate));
+      // Ground falls away as the vessel climbs; the craft stays at the origin.
+      world.position.y = -site.position[1] - altitude;
+
+      const pitch = Math.min(90, Math.max(0, s.pitch ?? 90));
+      if (isPlane) {
+        model.rotation.z = ((pitch * Math.PI) / 180) * 0.45;
       } else {
-        chute.visible = false;
+        model.rotation.z = -(((90 - pitch) * Math.PI) / 180) * 0.9;
       }
 
-      const tilt = ((90 - (s?.pitch ?? 90)) * Math.PI) / 180;
-      model.rotation.z = -tilt * 0.9;
-      model.rotation.y = Math.sin(now * 0.0004) * 0.04;
+      const active = s.activeStage ?? 0;
+      plumes.forEach(({ mesh, stage }) => {
+        const live = s.throttle > 0.02 && stage >= active && !s.ended;
+        mesh.visible = live;
+        if (live) {
+          mesh.scale.y = 0.6 + s.throttle * 1.1 + Math.sin(now * 0.03) * 0.08;
+        }
+      });
 
+      chute.visible = Boolean(s.chuteDeployed);
+      if (chute.visible) {
+        chute.scale.setScalar(1 + Math.sin(now * 0.004) * 0.03);
+      }
+
+      orbit.target.y = height * 0.5 + altitude * 0;
+      orbit.update?.(dt);
       orbit.apply();
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
-      resizeObserver.disconnect();
-      orbit.dispose();
-      disposeScene(scene);
-      renderer.dispose();
+      observer.disconnect();
+      disposeScene(scene, renderer);
     };
   }, [craft, view]);
 
   return (
     <div className="flight-scene" ref={containerRef}>
       <canvas ref={canvasRef} />
-      <div className="viewport-label">
-        <strong>{view === 'orbit' ? 'Orbit camera' : 'Chase camera'}</strong>
-        <span>drag to look · scroll to zoom</span>
-      </div>
     </div>
   );
 }

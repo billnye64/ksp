@@ -179,6 +179,31 @@ export const ROADS = [
   { from: [-88, -76], to: [-42, -78], kind: 'paved', width: 6 },
 ];
 
+/**
+ * Where a launched vessel appears.
+ * VAB rockets stand on the launch mount above the pad deck; SPH spaceplanes
+ * spawn on the western threshold of the runway pointing east down the centreline.
+ */
+export const LAUNCH_SITES = {
+  pad: {
+    id: 'pad',
+    label: 'Launch Pad',
+    position: [128.5, CORE_GROUND + 11.6, -39],
+    vertical: true,
+  },
+  runway: {
+    id: 'runway',
+    label: 'Runway · west threshold',
+    position: [6, CORE_GROUND + 0.5, 112],
+    vertical: false,
+  },
+};
+
+/** Pick the launch site for a craft: SPH builds go to the runway. */
+export function launchSiteFor(craft) {
+  return craft?.type === 'plane' ? LAUNCH_SITES.runway : LAUNCH_SITES.pad;
+}
+
 export const NAV_ITEMS = [
   { route: '/ksc', label: 'Space Center', icon: 'home' },
   { route: '/vab', label: 'VAB', icon: 'rocket' },
