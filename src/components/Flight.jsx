@@ -10,6 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import FlightScene from './FlightScene.jsx';
+import MapView from './MapView.jsx';
 import {
   WARP_STEPS,
   advance,
@@ -31,6 +32,8 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   const [state, setState] = useState(initial);
   const [warp, setWarp] = useState(1);
   const [view, setView] = useState('chase');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [targetId, setTargetId] = useState('mun');
   const [summary, setSummary] = useState(null);
   const [savedRecording, setSavedRecording] = useState(false);
   const reportedRef = useRef(false);
@@ -161,6 +164,9 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         handleChute();
       } else if (event.key === 't' || event.key === 'T') {
         setWarp((prev) => WARP_STEPS[(WARP_STEPS.indexOf(prev) + 1) % WARP_STEPS.length]);
+      } else if (event.key === 'm' || event.key === 'M') {
+        // the simulation keeps running; only the camera view changes
+        setMapOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -372,6 +378,12 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
                 >
                   Orbit
                 </button>
+                <button
+                  className={`chip ${mapOpen ? 'active' : ''}`}
+                  onClick={() => setMapOpen((prev) => !prev)}
+                >
+                  Map (M)
+                </button>
               </div>
             </div>
 
@@ -473,6 +485,15 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
             </div>
           </div>
         </div>
+      )}
+
+      {mapOpen && (
+        <MapView
+          state={state}
+          targetId={targetId}
+          onTarget={setTargetId}
+          onBack={() => setMapOpen(false)}
+        />
       )}
     </div>
   );
