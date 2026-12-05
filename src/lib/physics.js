@@ -123,7 +123,8 @@ function integrate(state, dt, controls) {
   const speed = Math.hypot(state.verticalSpeed, state.horizontalSpeed);
   let cdA = state.type === 'plane' ? 0.3 : 0.5;
   if (state.chuteDeployed) cdA = state.chuteTimer > 0 ? 12 : 42;
-  const dragAccel = (0.5 * rho * speed * speed * cdA) / state.mass;
+  const massKg = Math.max(1, state.mass * 1000);
+  const dragAccel = (0.5 * rho * speed * speed * cdA) / massKg;
   const dirV = speed > 0.001 ? state.verticalSpeed / speed : 0;
   const dirH = speed > 0.001 ? state.horizontalSpeed / speed : 0;
 
@@ -134,7 +135,7 @@ function integrate(state, dt, controls) {
   let horizontalAccel = accel * Math.cos(pitchRad);
 
   if (state.type === 'plane' && rho > 0) {
-    const liftAccel = (0.5 * rho * state.horizontalSpeed * state.horizontalSpeed * 1.2) / state.mass;
+    const liftAccel = (0.5 * rho * state.horizontalSpeed * state.horizontalSpeed * 1.2) / massKg;
     verticalAccel += liftAccel;
   }
 
