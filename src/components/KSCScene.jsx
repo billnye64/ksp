@@ -1008,6 +1008,8 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerInside = false;
+    let hoverDirty = false;
+    let hoverChecked = 0;
     apiRef.current = { dragged: false, hoverId: null };
 
     const pick = () => {
@@ -1028,6 +1030,7 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       pointerInside = true;
+      hoverDirty = true;
     };
     const onPointerLeave = () => {
       pointerInside = false;
@@ -1103,12 +1106,17 @@ export default function KSCScene({ onSelect, selectedId, warp = 1, onWarpChange,
         ring.visible = false;
       }
 
-      // Hover feedback (throttled)
-      const hovered = pick();
-      if (hovered !== apiRef.current.hoverId) {
-        apiRef.current.hoverId = hovered;
-        setHover(hovered);
-        canvas.style.cursor = hovered ? 'pointer' : 'grab';
+      // Hover feedback: re-pick only after a pointer move (raycasting the
+      // terrain every frame is far too expensive to run at 60 fps).
+      if (hoverDirty && now - hoverChecked > 110) {
+        hoverDirty = false;
+        hoverChecked = now;
+        const hovered = pick();
+        if (hovered !== apiRef.current.hoverId) {
+          apiRef.current.hoverId = hovered;
+          setHover(hovered);
+          canvas.style.cursor = hovered ? 'pointer' : 'grab';
+        }
       }
 
       // Project labels for DOM overlay
