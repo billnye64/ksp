@@ -61,9 +61,9 @@ await page.keyboard.press('m');
 await page.waitForTimeout(1500);
 body = await text();
 check(body.includes('ORBITAL MAP'), 'M opens Map View');
-check(body.includes('Back to Flight'), 'Back to Flight (M) control');
+check(body.includes('BACK TO FLIGHT') && /\bM\b/.test(body), 'Back to Flight (M) control');
 check(/MUN TRANSFER GUIDANCE/i.test(body), 'Mun transfer guidance panel');
-check(/SOI INTERSECTION/.test(body), 'SOI capture indicator');
+check(/SOI INTERSECT/.test(body), 'SOI capture indicator');
 check(body.includes('NAVBALL'), 'NavBall overlay');
 await page.screenshot({ path: '/tmp/map-view.png' });
 
