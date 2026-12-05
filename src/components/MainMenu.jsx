@@ -2,17 +2,104 @@ import { useMemo, useRef, useState } from 'react';
 import OrbitalScene from './OrbitalScene.jsx';
 
 const CREDITS = [
-  ['Kerbal Space Center', 'Orbital main menu and coastal space center reconstruction'],
-  ['Flight dynamics', 'Two-body gravity, drag, staging and parachute model'],
+  ['Kerbal Space Center', 'Orbital menu, coastal space center and flight reconstruction'],
+  ['Flight dynamics', 'Two-body gravity, drag, staging, parachute and debris model'],
   ['Craft design', 'VAB / SPH part assembly with delta-v and TWR analysis'],
-  ['Rendering', 'Three.js WebGL scenes, procedural planet and terrain'],
-  ['Persistence', 'Browser localStorage for profiles, craft and flight logs'],
+  ['Rendering', 'Three.js WebGL scenes, procedural planet, clouds and terrain'],
+  ['Persistence', 'Browser localStorage for agency profiles, craft and flights'],
 ];
 
-function FlagSwatch({ flag, size = 30 }) {
+const MODES = [
+  {
+    id: 'sandbox',
+    name: 'Sandbox',
+    note: 'Everything unlocked, unlimited funds. Build anything and fly it.',
+  },
+  {
+    id: 'science',
+    name: 'Science',
+    note: 'Earn science from flights to unlock new parts in R&D.',
+  },
+  {
+    id: 'career',
+    name: 'Career',
+    note: 'Funds, reputation and contracts. Run a real space program.',
+  },
+];
+
+const QUALITY = ['low', 'medium', 'high'];
+const CROWD = ['low', 'medium', 'high'];
+
+function KspLogo() {
+  return (
+    <svg
+      className="mn-logo"
+      viewBox="0 0 430 158"
+      role="img"
+      aria-label="Kerbal Space Program"
+    >
+      <defs>
+        <linearGradient id="mnRocket" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f04438" />
+          <stop offset="55%" stopColor="#c81f18" />
+          <stop offset="100%" stopColor="#8f120e" />
+        </linearGradient>
+      </defs>
+
+      {/* vertical red-and-white rocket forming the left cross-bar */}
+      <g className="mn-logo-rocket">
+        <path d="M34 20 L46 20 L52 34 L52 118 L46 134 L34 134 L28 118 L28 34 Z" fill="url(#mnRocket)" stroke="#fff" strokeWidth="3" />
+        <path d="M40 8 L46 20 L34 20 Z" fill="#fff" />
+        <rect x="28" y="44" width="24" height="12" fill="#fff" opacity="0.92" />
+        <rect x="28" y="86" width="24" height="10" fill="#fff" opacity="0.85" />
+        <path d="M28 104 L16 126 L28 120 Z" fill="#f04438" stroke="#fff" strokeWidth="2.4" />
+        <path d="M52 104 L64 126 L52 120 Z" fill="#f04438" stroke="#fff" strokeWidth="2.4" />
+        <circle cx="40" cy="70" r="6" fill="#0a1114" stroke="#fff" strokeWidth="2.4" />
+      </g>
+
+      {/* sweeping red-and-white swoosh under the lettering */}
+      <path
+        d="M62 112 C150 92 300 92 420 118 L420 128 C300 104 160 104 62 124 Z"
+        fill="#e0301f"
+        stroke="#fff"
+        strokeWidth="2.6"
+      />
+
+      <text
+        x="76"
+        y="92"
+        className="mn-logo-word"
+        fontSize="66"
+        fontStyle="italic"
+        fontWeight="800"
+        fill="#e0301f"
+        stroke="#fff"
+        strokeWidth="6"
+        paintOrder="stroke"
+        letterSpacing="1"
+      >
+        KERBAL
+      </text>
+      <text
+        x="80"
+        y="134"
+        className="mn-logo-sub"
+        fontSize="19"
+        fontStyle="italic"
+        fontWeight="700"
+        fill="#ffffff"
+        letterSpacing="6.5"
+      >
+        SPACE PROGRAM
+      </text>
+    </svg>
+  );
+}
+
+function FlagSwatch({ flag, size = 28 }) {
   return (
     <span
-      className="flag-swatch"
+      className="mn-flag"
       style={{
         width: size,
         height: size,
@@ -20,8 +107,27 @@ function FlagSwatch({ flag, size = 30 }) {
       }}
       aria-hidden="true"
     >
-      <span className="flag-emblem">{flag?.emblem || 'K'}</span>
+      <span>{flag?.emblem || 'K'}</span>
     </span>
+  );
+}
+
+function Modal({ title, note, onClose, children, wide = false }) {
+  return (
+    <div className="mn-modal-scrim" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`mn-modal hud-panel ${wide ? 'wide' : ''}`}>
+        <header className="mn-modal-head">
+          <div>
+            <h2>{title}</h2>
+            {note ? <p>{note}</p> : null}
+          </div>
+          <button type="button" className="mn-modal-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <div className="mn-modal-body">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -30,6 +136,7 @@ export default function MainMenu({
   profile,
   guest,
   saves,
+  settings,
   onStart,
   onCreate,
   onSignIn,
@@ -37,15 +144,18 @@ export default function MainMenu({
   onSignOut,
   onImport,
   onExport,
-  onOpenSettings,
+  onUpdateSettings,
 }) {
-  const [mode, setMode] = useState(null);
+  const [modal, setModal] = useState(null);
   const [form, setForm] = useState({ name: '', agencyName: '', password: '' });
   const [flag, setFlag] = useState({ color1: '#8fe36b', color2: '#0a1114', emblem: 'K' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [showCredits, setShowCredits] = useState(false);
   const fileRef = useRef(null);
+
+  const signedIn = Boolean(profile);
+  const badgeName = profile?.agencyName || (guest ? 'Guest Agency' : null);
+  const commander = profile?.name || (guest ? 'Guest' : null);
 
   const savedLabel = useMemo(() => {
     if (!saves || saves.crafts === 0) return 'No saved craft yet';
@@ -54,34 +164,53 @@ export default function MainMenu({
     return parts.join(' · ');
   }, [saves]);
 
-  const reset = () => {
-    setForm({ name: '', agencyName: '', password: '' });
+  const open = (name) => {
+    setModal(name);
     setError('');
-  };
-
-  const openMode = (next) => {
-    setMode(next);
-    reset();
     setNotice('');
   };
 
-  const submit = (event) => {
+  const resetForm = () => setForm({ name: '', agencyName: '', password: '' });
+
+  const submitCreate = (event) => {
     event.preventDefault();
-    const result = mode === 'create' ? onCreate({ ...form, flag }) : onSignIn(form);
+    const result = onCreate({ ...form, flag });
     if (!result?.ok) {
-      setError(result?.error || 'That did not work. Check the details and try again.');
+      setError(result?.error || 'Could not create that account. Check the details.');
       return;
     }
-    setError('');
-    setNotice(mode === 'create' ? 'Agency profile created on this browser.' : 'Signed in.');
-    setMode(null);
-    reset();
+    resetForm();
+    setModal(null);
+    setNotice('Agency account created on this browser.');
+  };
+
+  const submitSignIn = (event) => {
+    event.preventDefault();
+    const result = onSignIn(form);
+    if (!result?.ok) {
+      setError(result?.error || 'No matching local account. Check the name and PIN.');
+      return;
+    }
+    resetForm();
+    setModal(null);
+    setNotice(`Signed in as ${result.profile?.name || form.name}.`);
+  };
+
+  const quickSignIn = (item) => {
+    const result = onSignIn({ name: item.name, password: '' });
+    if (result?.ok) {
+      setModal(null);
+      setNotice(`Signed in as ${item.name}.`);
+      return;
+    }
+    setForm({ name: item.name, agencyName: '', password: '' });
+    setError(result?.error || 'This account needs its PIN.');
+    setModal('signin');
   };
 
   const handleGuest = () => {
     onGuest();
-    setMode(null);
-    setError('');
+    setModal(null);
     setNotice('Continuing as guest — progress saves to this browser.');
   };
 
@@ -113,222 +242,390 @@ export default function MainMenu({
     event.target.value = '';
   };
 
+  const patchSettings = (patch) => onUpdateSettings?.(patch);
+
   return (
-    <div className="menu-screen">
+    <div className="mn-screen">
       <OrbitalScene />
-      <div className="menu-scrim" aria-hidden="true" />
+      <div className="mn-vignette" aria-hidden="true" />
 
-      <header className="menu-head">
-        <div className="menu-badge" aria-hidden="true">
-          KSP
-        </div>
-        <div>
-          <p className="menu-eyebrow">Kerbal Space Center</p>
-          <h1 className="menu-title">KERBAL SPACE PROGRAM</h1>
-          <p className="menu-sub">Orbital menu · low Kerbin orbit · {agency.profiles.length} local profile{agency.profiles.length === 1 ? '' : 's'}</p>
-        </div>
-      </header>
+      {/* top-right space agency account bar */}
+      <div className="mn-accountbar hud-panel" aria-label="Space agency account">
+        {signedIn || guest ? (
+          <>
+            <FlagSwatch flag={profile?.flag || settings?.flag} size={26} />
+            <div className="mn-accountbar-id">
+              <strong>{badgeName}</strong>
+              <span>{signedIn ? `Commander ${commander}` : 'Guest session'}</span>
+            </div>
+            <span className={`mn-badge ${guest ? 'guest' : 'active'}`}>{guest ? 'GUEST' : 'ACTIVE'}</span>
+            <button type="button" className="mn-mini" onClick={() => open('account')}>
+              Account &amp; Profiles
+            </button>
+            {signedIn ? (
+              <button type="button" className="mn-mini ghost" onClick={onSignOut}>
+                Sign Out
+              </button>
+            ) : (
+              <button type="button" className="mn-mini ghost" onClick={() => open('create')}>
+                Create Account
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="mn-accountbar-id">
+              <strong>Space Agency Account</strong>
+              <span>Not signed in</span>
+            </div>
+            <button type="button" className="mn-mini" onClick={() => open('signin')}>
+              Sign In
+            </button>
+            <button type="button" className="mn-mini" onClick={() => open('create')}>
+              Create Account
+            </button>
+            <button type="button" className="mn-mini ghost" onClick={handleGuest}>
+              Continue as Guest
+            </button>
+          </>
+        )}
+      </div>
 
-      <main className="menu-body">
-        <nav className="menu-actions hud-panel" aria-label="Main menu">
-          <button type="button" className="menu-btn primary" onClick={onStart}>
-            <span className="menu-btn-label">Start Game</span>
-            <span className="menu-btn-note">Enter the Space Center</span>
+      {/* left column: logo, gold stack, account prompt */}
+      <div className="mn-column">
+        <KspLogo />
+
+        <nav className="mn-stack" aria-label="Main menu">
+          <button type="button" className="mn-btn primary" onClick={() => open('start')}>
+            Start Game
           </button>
-          <button type="button" className="menu-btn" onClick={onStart}>
-            <span className="menu-btn-label">Resume Saved</span>
-            <span className="menu-btn-note">{savedLabel}</span>
+          <button type="button" className="mn-btn" onClick={() => open('settings')}>
+            Settings
           </button>
-          <button type="button" className="menu-btn" onClick={onOpenSettings}>
-            <span className="menu-btn-label">Settings</span>
-            <span className="menu-btn-note">Audio, difficulty, save data</span>
+          <button type="button" className="mn-btn" onClick={() => open('account')}>
+            Account &amp; Profiles
           </button>
-          <button type="button" className="menu-btn" onClick={() => setShowCredits(true)}>
-            <span className="menu-btn-label">Credits</span>
-            <span className="menu-btn-note">Builders of this program</span>
+          <button type="button" className="mn-btn" onClick={() => open('credits')}>
+            Credits
           </button>
         </nav>
 
-        <aside className="menu-account hud-panel" aria-label="Space agency account">
-          <div className="account-bar">
-            <span className="account-label">Space Agency Account</span>
-            <span className={`account-state ${profile ? 'on' : ''}`}>
-              {profile ? 'Signed in' : guest ? 'Guest' : 'Not signed in'}
-            </span>
-          </div>
-
-          <div className="account-body">
-            <FlagSwatch flag={profile?.flag || flag} size={44} />
-            <div className="account-identity">
-              <strong>{profile?.agencyName || (guest ? 'Guest Agency' : 'No agency yet')}</strong>
-              <span>
-                {profile ? `Director ${profile.name}` : guest ? 'Progress saves locally' : 'Sign in, create an account, or play as guest'}
-              </span>
-            </div>
-          </div>
-
-          {profile ? (
-            <div className="account-actions">
-              <button type="button" className="btn ghost sm" onClick={handleExport}>
-                Export JSON
-              </button>
-              <button type="button" className="btn ghost sm" onClick={() => fileRef.current?.click()}>
-                Import JSON
-              </button>
-              <button type="button" className="btn sm" onClick={onSignOut}>
-                Sign Out
-              </button>
-            </div>
-          ) : (
-            <div className="account-actions">
-              <button type="button" className="btn accent sm" onClick={() => openMode('signin')}>
+        {!signedIn && !guest ? (
+          <div className="mn-prompt hud-panel">
+            <p>
+              <strong>No account yet.</strong> Sign in, create an agency, or jump straight in as a guest.
+            </p>
+            <div className="mn-prompt-actions">
+              <button type="button" className="mn-mini" onClick={() => open('signin')}>
                 Sign In
               </button>
-              <button type="button" className="btn sm" onClick={() => openMode('create')}>
+              <button type="button" className="mn-mini" onClick={() => open('create')}>
                 Create Account
               </button>
-              <button type="button" className="btn ghost sm" onClick={handleGuest}>
+              <button type="button" className="mn-mini ghost" onClick={handleGuest}>
                 Continue as Guest
               </button>
             </div>
-          )}
+          </div>
+        ) : (
+          <p className="mn-saved">{savedLabel}</p>
+        )}
 
-          {mode ? (
-            <form className="account-form" onSubmit={submit}>
-              <div className="account-form-row">
-                <label htmlFor="acct-name">Profile name</label>
-                <input
-                  id="acct-name"
-                  value={form.name}
-                  autoComplete="username"
-                  onChange={(event) => setForm({ ...form, name: event.target.value })}
-                  placeholder="Jebediah Kerman"
-                />
-              </div>
-              {mode === 'create' ? (
-                <>
-                  <div className="account-form-row">
-                    <label htmlFor="acct-agency">Agency name</label>
-                    <input
-                      id="acct-agency"
-                      value={form.agencyName}
-                      onChange={(event) => setForm({ ...form, agencyName: event.target.value })}
-                      placeholder="Kerbal Space Agency"
-                    />
-                  </div>
-                  <div className="account-form-row">
-                    <label>Flag</label>
-                    <div className="flag-editor">
-                      <input
-                        type="color"
-                        aria-label="Flag primary colour"
-                        value={flag.color1}
-                        onChange={(event) => setFlag({ ...flag, color1: event.target.value })}
-                      />
-                      <input
-                        type="color"
-                        aria-label="Flag secondary colour"
-                        value={flag.color2}
-                        onChange={(event) => setFlag({ ...flag, color2: event.target.value })}
-                      />
-                      <input
-                        className="flag-emblem-input"
-                        aria-label="Flag emblem letter"
-                        maxLength={2}
-                        value={flag.emblem}
-                        onChange={(event) => setFlag({ ...flag, emblem: event.target.value.toUpperCase() })}
-                      />
-                      <FlagSwatch flag={flag} size={28} />
-                    </div>
-                  </div>
-                </>
-              ) : null}
-              <div className="account-form-row">
-                <label htmlFor="acct-pass">
-                  Password <span className="muted-note">{mode === 'create' ? '(optional, local only)' : ''}</span>
-                </label>
-                <input
-                  id="acct-pass"
-                  type="password"
-                  autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
-                  value={form.password}
-                  onChange={(event) => setForm({ ...form, password: event.target.value })}
-                  placeholder="••••"
-                />
-              </div>
-              <div className="account-form-actions">
-                <button type="submit" className="btn accent sm">
-                  {mode === 'create' ? 'Create Agency' : 'Sign In'}
-                </button>
-                <button type="button" className="btn ghost sm" onClick={() => setMode(null)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
+        {notice ? <p className="mn-notice" role="status">{notice}</p> : null}
+      </div>
 
-          {agency.profiles.length > 0 && !mode ? (
-            <div className="account-profiles">
-              <span className="account-label">Local profiles</span>
-              {agency.profiles.map((item) => (
+      <footer className="mn-foot">
+        <span>Kerbin low orbit · KSP-style reconstruction</span>
+        <span>All progress is stored in this browser</span>
+      </footer>
+
+      {modal === 'start' ? (
+        <Modal
+          title="Start Game"
+          note="Choose how your program is run, then launch into the Space Center."
+          onClose={() => setModal(null)}
+          wide
+        >
+          <div className="mn-modes">
+            {MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                className={`mn-mode ${settings?.mode === mode.id ? 'current' : ''}`}
+                onClick={() => {
+                  patchSettings({ mode: mode.id });
+                  setModal(null);
+                  onStart(mode.id);
+                }}
+              >
+                <strong>{mode.name}</strong>
+                <span>{mode.note}</span>
+                {settings?.mode === mode.id ? <em>Current save</em> : null}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      ) : null}
+
+      {modal === 'settings' ? (
+        <Modal
+          title="Settings"
+          note="Graphics quality, audio and crowd density for this browser."
+          onClose={() => setModal(null)}
+        >
+          <div className="mn-setting">
+            <div>
+              <strong>Graphics Quality</strong>
+              <span>Render resolution and shadow detail in the 3D scenes.</span>
+            </div>
+            <div className="mn-seg">
+              {QUALITY.map((level) => (
                 <button
-                  key={item.id}
+                  key={level}
                   type="button"
-                  className={`account-profile ${item.id === agency.activeId ? 'active' : ''}`}
-                  onClick={() => {
-                    const result = onSignIn({ name: item.name, password: '' });
-                    if (!result?.ok) {
-                      setMode('signin');
-                      setForm({ name: item.name, agencyName: '', password: '' });
-                      setError(result?.error || '');
-                    }
-                  }}
+                  className={`mn-seg-btn ${(settings?.graphicsQuality || 'high') === level ? 'active' : ''}`}
+                  onClick={() => patchSettings({ graphicsQuality: level })}
                 >
-                  <FlagSwatch flag={item.flag} size={20} />
-                  <span>{item.name}</span>
-                  <small>{item.agencyName}</small>
+                  {level}
                 </button>
               ))}
             </div>
-          ) : null}
-
-          {error ? <p className="account-error">{error}</p> : null}
-          {!error && notice ? <p className="account-notice">{notice}</p> : null}
-
-          <p className="account-foot">
-            Profiles, agency names and flags are stored in this browser only. Use JSON export to move them.
-          </p>
-
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
-        </aside>
-      </main>
-
-      <footer className="menu-foot">
-        <span>Kerbin low orbit · {savedLabel}</span>
-        <span className="menu-foot-hint">Drag to look around the menu scene</span>
-      </footer>
-
-      {showCredits ? (
-        <div className="menu-modal-scrim" role="dialog" aria-modal="true" aria-label="Credits">
-          <div className="menu-modal hud-panel">
-            <h2>Credits</h2>
-            <ul>
-              {CREDITS.map(([title, note]) => (
-                <li key={title}>
-                  <strong>{title}</strong>
-                  <span>{note}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="account-foot">
-              A fan-made reconstruction inspired by Kerbal Space Program. All simulation, art and data here are
-              generated locally in this browser.
-            </p>
-            <button type="button" className="btn accent" onClick={() => setShowCredits(false)}>
-              Close
-            </button>
           </div>
-        </div>
+
+          <div className="mn-setting">
+            <div>
+              <strong>Audio</strong>
+              <span>Engine rumble, UI clicks and mission callouts.</span>
+            </div>
+            <div className="mn-seg">
+              <button
+                type="button"
+                className={`mn-seg-btn ${settings?.audio !== false ? 'active' : ''}`}
+                onClick={() => patchSettings({ audio: true })}
+              >
+                On
+              </button>
+              <button
+                type="button"
+                className={`mn-seg-btn ${settings?.audio === false ? 'active' : ''}`}
+                onClick={() => patchSettings({ audio: false })}
+              >
+                Off
+              </button>
+            </div>
+          </div>
+
+          <div className="mn-setting">
+            <div>
+              <strong>Audio Volume</strong>
+              <span>{Math.round((settings?.volume ?? 0.7) * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              aria-label="Audio volume"
+              value={settings?.volume ?? 0.7}
+              onChange={(event) => patchSettings({ volume: Number(event.target.value) })}
+            />
+          </div>
+
+          <div className="mn-setting">
+            <div>
+              <strong>Crowd Density</strong>
+              <span>Kerbal spectators around the pad and astronaut complex.</span>
+            </div>
+            <div className="mn-seg">
+              {CROWD.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  className={`mn-seg-btn ${(settings?.crowdDensity || 'medium') === level ? 'active' : ''}`}
+                  onClick={() => patchSettings({ crowdDensity: level })}
+                >
+                  {level}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button type="button" className="mn-primary" onClick={() => setModal(null)}>
+            Done
+          </button>
+        </Modal>
+      ) : null}
+
+      {modal === 'account' || modal === 'create' || modal === 'signin' ? (
+        <Modal
+          title={modal === 'create' ? 'Create Account' : modal === 'signin' ? 'Sign In' : 'Account & Profiles'}
+          note="Local Space Agency accounts, saved in this browser with JSON backup."
+          onClose={() => setModal(null)}
+          wide
+        >
+          {modal === 'account' ? (
+            <>
+              <div className="mn-account-card">
+                <FlagSwatch flag={profile?.flag || flag} size={44} />
+                <div>
+                  <strong>{profile?.agencyName || (guest ? 'Guest Agency' : 'No active account')}</strong>
+                  <span>
+                    {profile
+                      ? `Commander ${profile.name} · ${agency.profiles.length} local profile${
+                          agency.profiles.length === 1 ? '' : 's'
+                        }`
+                      : guest
+                        ? 'Guest session — progress saves locally'
+                        : 'Sign in or create an account to save an agency profile'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mn-row-actions">
+                <button type="button" className="mn-primary" onClick={() => { resetForm(); setModal('create'); }}>
+                  Create Account
+                </button>
+                <button type="button" className="mn-secondary" onClick={() => { resetForm(); setModal('signin'); }}>
+                  Sign In
+                </button>
+                <button type="button" className="mn-secondary" onClick={handleGuest}>
+                  Continue as Guest
+                </button>
+                {profile ? (
+                  <button type="button" className="mn-secondary" onClick={onSignOut}>
+                    Sign Out
+                  </button>
+                ) : null}
+              </div>
+
+              {agency.profiles.length > 0 ? (
+                <div className="mn-profiles">
+                  <span className="mn-label">Saved local accounts</span>
+                  {agency.profiles.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mn-profile ${item.id === agency.activeId ? 'active' : ''}`}
+                      onClick={() => quickSignIn(item)}
+                    >
+                      <FlagSwatch flag={item.flag} size={22} />
+                      <span>{item.name}</span>
+                      <small>{item.agencyName}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mn-muted">No local accounts yet. Create one to save an agency name, flag and PIN.</p>
+              )}
+
+              <div className="mn-row-actions">
+                <button type="button" className="mn-secondary" onClick={handleExport}>
+                  Export JSON backup
+                </button>
+                <button type="button" className="mn-secondary" onClick={() => fileRef.current?.click()}>
+                  Import JSON backup
+                </button>
+              </div>
+              <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleFile} />
+            </>
+          ) : (
+            <form className="mn-form" onSubmit={modal === 'create' ? submitCreate : submitSignIn}>
+              <label htmlFor="mn-commander">Commander Name</label>
+              <input
+                id="mn-commander"
+                value={form.name}
+                autoComplete="username"
+                placeholder="Jebediah Kerman"
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+
+              {modal === 'create' ? (
+                <>
+                  <label htmlFor="mn-agency">Space Agency Name</label>
+                  <input
+                    id="mn-agency"
+                    value={form.agencyName}
+                    placeholder="Kerbal Space Agency"
+                    onChange={(event) => setForm({ ...form, agencyName: event.target.value })}
+                  />
+
+                  <label>Agency Flag</label>
+                  <div className="mn-flag-editor">
+                    <input
+                      type="color"
+                      aria-label="Flag primary colour"
+                      value={flag.color1}
+                      onChange={(event) => setFlag({ ...flag, color1: event.target.value })}
+                    />
+                    <input
+                      type="color"
+                      aria-label="Flag secondary colour"
+                      value={flag.color2}
+                      onChange={(event) => setFlag({ ...flag, color2: event.target.value })}
+                    />
+                    <input
+                      className="mn-emblem"
+                      aria-label="Flag emblem"
+                      maxLength={2}
+                      value={flag.emblem}
+                      onChange={(event) => setFlag({ ...flag, emblem: event.target.value.toUpperCase() })}
+                    />
+                    <FlagSwatch flag={flag} size={30} />
+                  </div>
+                </>
+              ) : null}
+
+              <label htmlFor="mn-pin">
+                PIN / Password <span className="mn-muted">{modal === 'create' ? '(optional, local only)' : ''}</span>
+              </label>
+              <input
+                id="mn-pin"
+                type="password"
+                autoComplete={modal === 'create' ? 'new-password' : 'current-password'}
+                value={form.password}
+                placeholder="••••"
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+              />
+
+              {error ? <p className="mn-error">{error}</p> : null}
+
+              <div className="mn-row-actions">
+                <button type="submit" className="mn-primary">
+                  {modal === 'create' ? 'Create Account' : 'Sign In'}
+                </button>
+                <button type="button" className="mn-secondary" onClick={() => setModal('account')}>
+                  Back
+                </button>
+              </div>
+            </form>
+          )}
+
+          {error && modal === 'account' ? <p className="mn-error">{error}</p> : null}
+          {notice ? <p className="mn-notice" role="status">{notice}</p> : null}
+        </Modal>
+      ) : null}
+
+      {modal === 'credits' ? (
+        <Modal
+          title="Credits"
+          note="A fan-made reconstruction inspired by Kerbal Space Program."
+          onClose={() => setModal(null)}
+        >
+          <ul className="mn-credits">
+            {CREDITS.map(([title, note]) => (
+              <li key={title}>
+                <strong>{title}</strong>
+                <span>{note}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mn-muted">
+            All simulation, art and data here are generated locally in this browser. No backend, no tracking.
+          </p>
+          <button type="button" className="mn-primary" onClick={() => setModal(null)}>
+            Close
+          </button>
+        </Modal>
       ) : null}
     </div>
   );
