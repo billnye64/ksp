@@ -1,7 +1,19 @@
 /**
- * Kerbal Space Center campus layout.
- * Positions are on the ground plane in metres (x, z); `size` is [width, height, depth].
+ * Kerbal Space Center — coastal peninsula layout.
+ *
+ * The centre sits on a green coastal plain: the ocean is to the east (+x),
+ * the mountain range to the west (-x). Positions are ground-plane metres
+ * [x, z]; `size` is [width, height, depth]. Terrain around the core is
+ * flattened so every facility sits on level ground.
  */
+
+export const CORE_GROUND = 1.6;
+export const COAST_BASE = 202;
+
+/** Coastline x for a given z (ocean lies east of this line). */
+export function coastX(z) {
+  return COAST_BASE + Math.sin(z * 0.011) * 24 + Math.sin(z * 0.027 + 1.2) * 8;
+}
 
 export const BUILDINGS = [
   {
@@ -10,25 +22,12 @@ export const BUILDINGS = [
     short: 'VAB',
     route: '/vab',
     kind: 'vab',
-    position: [-46, -26],
-    size: [24, 34, 28],
-    color: '#3a4a47',
-    accent: '#8fe36b',
-    description: 'Design, stage and balance rockets.',
+    position: [-90, -70],
+    size: [46, 54, 44],
+    accent: '#5aa9e6',
+    description: 'Design, stage and balance rockets in the towering assembly hall.',
     status: 'Operational',
-  },
-  {
-    id: 'sph',
-    name: 'Spaceplane Hangar',
-    short: 'SPH',
-    route: '/sph',
-    kind: 'sph',
-    position: [46, -58],
-    size: [36, 14, 30],
-    color: '#3d4a4a',
-    accent: '#62c9f5',
-    description: 'Assemble spaceplanes and jets.',
-    status: 'Operational',
+    staff: '184 engineers',
   },
   {
     id: 'pad',
@@ -36,12 +35,25 @@ export const BUILDINGS = [
     short: 'Pad',
     route: '/pad',
     kind: 'pad',
-    position: [0, 0],
-    size: [16, 2.4, 16],
-    color: '#2f3a38',
+    position: [130, -40],
+    size: [34, 6, 34],
     accent: '#f6e05e',
-    description: 'Launch vehicles and watch them climb.',
+    description: 'Elevated octagonal pad with blast trench, gantry and water deluge tower.',
     status: 'Ready',
+    staff: '32 pad crew',
+  },
+  {
+    id: 'sph',
+    name: 'Spaceplane Hangar',
+    short: 'SPH',
+    route: '/sph',
+    kind: 'sph',
+    position: [10, 24],
+    size: [46, 18, 40],
+    accent: '#62c9f5',
+    description: 'Barrel-roof hangar with control tower, taxiway and the coastal runway.',
+    status: 'Operational',
+    staff: '96 engineers',
   },
   {
     id: 'runway',
@@ -49,51 +61,12 @@ export const BUILDINGS = [
     short: 'Runway',
     route: '/runway',
     kind: 'runway',
-    position: [62, 46],
-    size: [230, 0.4, 20],
-    color: '#28302e',
+    position: [150, 46],
+    size: [300, 0.8, 28],
     accent: '#62c9f5',
-    description: 'Take off in spaceplanes and jets.',
+    description: 'East-west asphalt runway with threshold bars and approach lights over the coast.',
     status: 'Ready',
-  },
-  {
-    id: 'tracking',
-    name: 'Tracking Station',
-    short: 'Tracking',
-    route: '/tracking',
-    kind: 'tracking',
-    position: [-70, 44],
-    size: [18, 6, 18],
-    color: '#33423f',
-    accent: '#62c9f5',
-    description: 'Vessel registry with mass, delta-v and flight logs.',
-    status: 'Operational',
-  },
-  {
-    id: 'mission',
-    name: 'Mission Control',
-    short: 'Missions',
-    route: '/missions',
-    kind: 'mission',
-    position: [22, -70],
-    size: [20, 8, 16],
-    color: '#35443f',
-    accent: '#8fe36b',
-    description: 'Browse contracts and completed flights.',
-    status: 'Operational',
-  },
-  {
-    id: 'rnd',
-    name: 'Research and Development',
-    short: 'R&D',
-    route: '/rnd',
-    kind: 'rnd',
-    position: [-22, 34],
-    size: [18, 9, 14],
-    color: '#33423f',
-    accent: '#a78bfa',
-    description: 'Spend science to unlock new parts.',
-    status: 'Operational',
+    staff: '14 tower crew',
   },
   {
     id: 'astronaut',
@@ -101,25 +74,64 @@ export const BUILDINGS = [
     short: 'Astronauts',
     route: '/astronauts',
     kind: 'astronaut',
-    position: [2, -84],
-    size: [22, 7, 14],
-    color: '#35443f',
+    position: [-70, 46],
+    size: [40, 14, 26],
     accent: '#8fe36b',
-    description: 'Review the roster of available Kerbals.',
+    description: 'Crescent crew quarters with glass atrium and the flag plaza.',
     status: 'Operational',
+    staff: '21 kerbonauts',
+  },
+  {
+    id: 'rnd',
+    name: 'Research and Development',
+    short: 'R&D',
+    route: '/rnd',
+    kind: 'rnd',
+    position: [-165, -4],
+    size: [34, 12, 26],
+    accent: '#a78bfa',
+    description: 'Geodesic science domes, elevated walkways and the wind tunnel bridge.',
+    status: 'Operational',
+    staff: '63 scientists',
+  },
+  {
+    id: 'tracking',
+    name: 'Tracking Station',
+    short: 'Tracking',
+    route: '/tracking',
+    kind: 'tracking',
+    position: [120, -150],
+    size: [30, 10, 26],
+    accent: '#62c9f5',
+    description: 'Three rotating parabolic dishes beside the control bunker.',
+    status: 'Operational',
+    staff: '18 flight controllers',
   },
   {
     id: 'admin',
-    name: 'Administration',
+    name: 'Administration Building',
     short: 'Admin',
     route: '/settings',
     kind: 'admin',
-    position: [30, 20],
-    size: [14, 8, 12],
-    color: '#33423f',
+    position: [-24, -128],
+    size: [30, 15, 22],
     accent: '#8fe36b',
-    description: 'Program settings, career funds and flag.',
+    description: 'Pillared administration hall with reflecting pool and program records.',
     status: 'Operational',
+    staff: '40 administrators',
+  },
+  {
+    id: 'mission',
+    name: 'Mission Control',
+    short: 'Missions',
+    route: '/missions',
+    kind: 'mission',
+    position: [18, -128],
+    size: [26, 12, 20],
+    accent: '#8fe36b',
+    description: 'Compact flight control centre beside the VAB, watching every launch.',
+    status: 'Operational',
+    staff: '27 controllers',
   },
   {
     id: 'flag',
@@ -127,19 +139,36 @@ export const BUILDINGS = [
     short: 'Flag',
     route: '/flag',
     kind: 'flag',
-    position: [12, 8],
-    size: [0.4, 9, 0.4],
-    color: '#2f3a38',
+    position: [-40, -78],
+    size: [0.5, 12, 0.5],
     accent: '#8fe36b',
-    description: 'Choose the flag that flies over the center.',
+    description: 'Choose the agency flag that flies over the center.',
     status: 'Operational',
   },
 ];
 
 export const BUILDING_MAP = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
 
+/**
+ * Ground connections. kind drives the surface material:
+ *  - gravel  : the wide Crawlerway between the VAB and the pad
+ *  - paved   : ordinary facility road with a centre line
+ *  - taxiway : wide asphalt link from the SPH to the runway
+ */
+export const ROADS = [
+  { from: [-90, -44], to: [130, -40], kind: 'gravel', width: 26 },
+  { from: [-90, -96], to: [-24, -116], kind: 'paved', width: 9 },
+  { from: [-24, -116], to: [18, -120], kind: 'paved', width: 8 },
+  { from: [-24, -128], to: [-66, 30], kind: 'paved', width: 9 },
+  { from: [-66, 46], to: [10, 46], kind: 'paved', width: 9 },
+  { from: [10, 44], to: [58, 46], kind: 'taxiway', width: 16 },
+  { from: [130, -24], to: [120, -138], kind: 'paved', width: 9 },
+  { from: [-90, -70], to: [-152, -12], kind: 'paved', width: 9 },
+  { from: [18, -118], to: [112, -146], kind: 'paved', width: 8 },
+];
+
 export const NAV_ITEMS = [
-  { route: '/', label: 'Space Center', icon: 'home' },
+  { route: '/ksc', label: 'Space Center', icon: 'home' },
   { route: '/vab', label: 'VAB', icon: 'rocket' },
   { route: '/sph', label: 'SPH', icon: 'plane' },
   { route: '/tracking', label: 'Tracking', icon: 'radar' },
