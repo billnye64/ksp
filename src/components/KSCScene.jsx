@@ -876,6 +876,31 @@ function buildSky() {
  * component
  * ------------------------------------------------------------------ */
 
+/**
+ * Compose the complete daylight Kerbal Space Center peninsula as one group.
+ * Used by the flight scene so launches happen on the real campus (terrain,
+ * ocean, roads, nature, sky and every facility) instead of an empty grid.
+ */
+export function buildCampusWorld() {
+  const world = new THREE.Group();
+  world.name = 'ksc-campus';
+  world.add(buildTerrain());
+  world.add(buildOcean());
+  world.add(buildFoam());
+  world.add(buildRoads());
+  world.add(scatterNature());
+  world.add(buildSky());
+  BUILDINGS.forEach((def) => {
+    const builder = BUILDERS[def.kind];
+    if (!builder) return;
+    const group = builder(def);
+    group.position.set(def.position[0], CORE_GROUND, def.position[1]);
+    group.userData.buildingId = def.id;
+    world.add(group);
+  });
+  return world;
+}
+
 export default function KSCScene({
   onSelect,
   selectedId,
