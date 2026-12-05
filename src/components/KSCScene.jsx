@@ -1204,13 +1204,26 @@ export default function KSCScene({
     // Animation
     let raf = 0;
     let last = performance.now();
+    let lastPaint = 0;
     let sunAngle = 0.72;
     const clock = { t: 0 };
     const labelWorld = new THREE.Vector3();
+    const FRAME_INTERVAL = 1000 / 30;
 
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const now = performance.now();
+
+      // Frame pacing: render at ~30 fps and do no work at all while the tab is
+      // hidden. Without this the scene saturates the main thread and UI clicks
+      // take seconds to acknowledge.
+      if (document.hidden) {
+        last = now;
+        return;
+      }
+      if (now - lastPaint < FRAME_INTERVAL) return;
+      lastPaint = now;
+
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       clock.t += dt;
