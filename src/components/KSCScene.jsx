@@ -1269,7 +1269,7 @@ export default function KSCScene({
         last = now;
         return;
       }
-      if (now - lastPaint < FRAME_INTERVAL) return;
+      if (now - lastPaint < (frameAvg > 80 ? 1000 / 15 : FRAME_INTERVAL)) return;
       lastPaint = now;
 
       // Adaptive quality: when frames stay expensive (software rasterisation or
@@ -1277,12 +1277,21 @@ export default function KSCScene({
       // responsive instead of the main thread being saturated by rendering.
       frameAvg = frameAvg * 0.85 + Math.min(400, now - last) * 0.15;
       if (frameSamples < 1000) frameSamples += 1;
-      if (frameSamples > 20 && degradeStep === 0 && frameAvg > 60) {
+      // Step down aggressively: software rasterisers and weak integrated GPUs
+      // need a small drawing buffer before the main thread can acknowledge UI.
+      if (frameSamples > 6 && degradeStep === 0 && frameAvg > 45) {
         degradeStep = 1;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * 0.75);
-      } else if (degradeStep === 1 && frameAvg > 70) {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * 0.7);
+      } else if (degradeStep === 1 && frameAvg > 55) {
         degradeStep = 2;
         renderer.shadowMap.enabled = false;
+        sun.castShadow = false;
+      } else if (degradeStep === 2 && frameAvg > 90) {
+        degradeStep = 3;
+        renderer.setPixelRatio(0.5);
+      } else if (degradeStep === 3 && frameAvg > 160) {
+        degradeStep = 4;
+        renderer.setPixelRatio(0.35);
       }
 
       const dt = Math.min(0.05, (now - last) / 1000);
