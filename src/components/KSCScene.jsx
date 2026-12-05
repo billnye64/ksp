@@ -1106,6 +1106,7 @@ export default function KSCScene({
     };
     canvas.addEventListener('wheel', onWalkWheel, { passive: false });
 
+    if (!apiRef.current) apiRef.current = {};
     apiRef.current.setWalk = setWalk;
     apiRef.current.scatterCrew = () =>
       crew.scatter(
@@ -1146,7 +1147,7 @@ export default function KSCScene({
     let pointerInside = false;
     let hoverDirty = false;
     let hoverChecked = 0;
-    apiRef.current = { dragged: false, hoverId: null };
+    apiRef.current = { ...(apiRef.current || {}), dragged: false, hoverId: null };
 
     const pick = () => {
       if (!pointerInside) return null;
