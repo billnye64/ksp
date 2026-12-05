@@ -213,6 +213,8 @@ export default function App() {
             recordings={recordings}
             navigate={navigate}
             updateSettings={updateSettings}
+            warp={settings.warp}
+            onWarpChange={(value) => updateSettings({ warp: value })}
           />
         );
       default:
