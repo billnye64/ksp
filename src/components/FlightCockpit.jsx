@@ -101,6 +101,8 @@ function PilotCam({ crew, gForce, status }) {
 }
 
 export default function FlightCockpit({
+  onEva,
+  evaActive = false,
   craft,
   state,
   telemetry = {},
@@ -452,8 +454,8 @@ export default function FlightCockpit({
         </section>
 
         <PilotCam crew={crew} gForce={gForce} status={state?.status || 'prelaunch'} />
-        <button type="button" className="ck-chip ck-wide ck-eva" onClick={() => onEva?.()}>
-          EVA · WALK AS KERBAL
+        <button type="button" className={`ck-chip ck-wide ck-eva ${evaActive ? 'is-on' : ''}`} onClick={() => onEva?.()}>
+          {evaActive ? 'BOARD VESSEL' : 'EVA · WALK AS KERBAL'}
         </button>
         <button type="button" className="ck-chip ck-wide" onClick={() => navigate('/ksc')}>
           <Plane size={12} /> SPACE CENTER
