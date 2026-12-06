@@ -172,7 +172,16 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite }
 
       chute.visible = Boolean(s.chuteDeployed);
       if (chute.visible) {
-        chute.scale.setScalar(1 + Math.sin(now * 0.004) * 0.03);
+        const agl = Math.max(0, Number(s.altitude ?? 0));
+        // reefing: 0.05 on deployment high up, fully open as altitude drops
+        const reef = THREE.MathUtils.clamp((4500 - agl) / 3000, 0.05, 1);
+        chute.scale.setScalar(reef * (1 + Math.sin(now * 0.004) * 0.03));
+        // keep the canopy dome pointing skyward whatever the vessel attitude
+        const invQuat = vessel.getWorldQuaternion(new THREE.Quaternion()).invert();
+        const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(invQuat).normalize();
+        chute.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), localUp);
+        chute.rotateZ(Math.sin(now * 0.0016) * 0.09);
+        chute.rotateX(Math.cos(now * 0.0013) * 0.06);
       }
 
       orbit.target.y = height * 0.5 + altitude * 0;
