@@ -231,6 +231,47 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
   }, [message]);
 
   /* --------------------------------- actions -------------------------------- */
+  // Drag-and-drop free placement: the palette card carries the part id, the
+  // hangar canvas decides where it lands (stack node near the axis, otherwise
+  // a surface attach offset from the cursor with the active symmetry).
+  const [dragGhost, setDragGhost] = useState(null);
+
+  const handleDropPart = (def, event) => {
+    event.preventDefault();
+    setDragGhost(null);
+    if (!def) return;
+    if (unlocked && !unlocked.has(def.id)) {
+      setMessage(`${def.name} is still locked — research it in R&D.`);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const nx = rect.width ? ((event.clientX - rect.left) / rect.width) * 2 - 1 : 0;
+    const ny = rect.height ? ((event.clientY - rect.top) / rect.height) * 2 - 1 : 0;
+    setPendingPart(def);
+    const host = hostPart || stackParts(craft)[0];
+    if (def.nodes?.radial && !host) {
+      setMessage('Add a stack part first so radial parts have a host.');
+      return;
+    }
+    // Dropped close to the vessel axis: stack it. Off to the side: surface attach.
+    if (host && Math.abs(nx) > 0.16) {
+      const next = addRadialPart(craft, def.id, host.uid, {
+        symmetry: symmetry > 1 ? symmetry : 1,
+        offsetX: Math.abs(nx) * 0.85,
+        offsetY: -ny * 0.6,
+      });
+      mutate(next, `${def.name} surface-attached at the drop point.`);
+      return;
+    }
+    setCraft((current) => {
+      undoRef.current = [...undoRef.current.slice(-40), current];
+      redoRef.current = [];
+      return addStackPart(current, def.id);
+    });
+    setDirty(true);
+    setMessage(`${def.name} dropped onto the stack node.`);
+  };
+
   const handleAdd = (def) => {
     if (unlocked && !unlocked.has(def.id)) {
       setMessage(`${def.name} is still locked — research it in R&D.`);
@@ -397,7 +438,23 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
 
   return (
     <div className="hg-root">
-      <div className="hg-canvas" ref={containerRef} />
+      <div
+        className={`hg-canvas ${dragGhost ? 'is-drop-target' : ''}`}
+        ref={containerRef}
+        onDragOver={(event) => {
+          if (!dragGhost) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+          setDragGhost((ghost) => (ghost ? { ...ghost, x: event.clientX, y: event.clientY } : ghost));
+        }}
+        onDragLeave={() => setDragGhost(null)}
+        onDrop={(event) => handleDropPart(dragGhost?.def, event)}
+      />
+      {dragGhost && (
+        <div className="hg-drag-ghost" style={{ left: dragGhost.x, top: dragGhost.y }}>
+          {dragGhost.def.short || dragGhost.def.name}
+        </div>
+      )}
 
       {/* ------------------------------- top bar ------------------------------ */}
       <header className="hg-top">
@@ -538,8 +595,16 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
               <button
                 key={def.id}
                 type="button"
-                className={`hg-part ${pendingPart?.id === def.id ? 'is-pending' : ''} ${locked ? 'is-locked' : ''}`}
+                draggable={!locked}
+                className={`hg-part ${pendingPart?.id === def.id ? 'is-pending' : ''} ${locked ? 'is-locked' : ''} ${dragGhost?.def?.id === def.id ? 'is-dragging' : ''}`}
                 onClick={() => handleAdd(def)}
+                onDragStart={(event) => {
+                  if (locked) return;
+                  event.dataTransfer.effectAllowed = 'copy';
+                  event.dataTransfer.setData('text/plain', def.id);
+                  setDragGhost({ def, x: event.clientX, y: event.clientY });
+                }}
+                onDragEnd={() => setDragGhost(null)}
                 title={def.description}
               >
                 <span className="hg-part-icon"><PartGlyph tab={TABS.find((entry) => entry.cats.includes(def.category))?.id || 'struct'} /></span>
