@@ -26,7 +26,30 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
   margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  overflow: hidden;
+  background: #090d16;
+  color: #f8fafc;
+}
+
+#root {
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #090d16;
+}
+
+/* Never fall back to the browser's white default button chrome. */
+button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
 }
 
 body {
