@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import PilotCam3D from './PilotCam3D.jsx';
 import {
   ArrowLeft,
   Camera,
@@ -96,29 +97,7 @@ function NavBall({ pitch, heading, throttle, status, prograde }) {
 }
 
 function PilotCam({ crew, gForce, status }) {
-  const tilt = Math.min(16, Math.max(-16, (gForce - 1) * 3.4));
-  return (
-    <div className="ck-pilot" aria-label="Pilot cam">
-      <div className="ck-pilot-frame">
-        <div className="ck-pilot-head" style={{ transform: `rotate(${tilt * 0.35}deg) translateY(${tilt * 0.2}px)` }}>
-          <span className="ck-pilot-helmet" />
-          <span className="ck-pilot-face">
-            <i className="ck-pilot-eye left" />
-            <i className="ck-pilot-eye right" />
-            <i className="ck-pilot-mouth" />
-          </span>
-        </div>
-        <span className="ck-pilot-scan" />
-        <span className="ck-pilot-live">LIVE</span>
-      </div>
-      <div className="ck-pilot-meta">
-        <strong>{crew}</strong>
-        <span>
-          {status === 'prelaunch' ? 'READY' : status === 'flying' ? `G ${num(gForce, 1)}` : status.toUpperCase()}
-        </span>
-      </div>
-    </div>
-  );
+  return <PilotCam3D crew={crew} gForce={gForce} status={status} />;
 }
 
 export default function FlightCockpit({
