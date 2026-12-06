@@ -162,18 +162,53 @@ function integrate(state, dt, controls) {
 
   state.t += dt;
   if (controls.throttle !== undefined) state.throttle = controls.throttle;
-  if (controls.pitch !== undefined) {
-    state.pitch = Math.max(state.type === 'plane' ? -15 : 0, Math.min(90, controls.pitch));
+
+  /* ---- Attitude control: reaction wheels + engine gimbal ------------------
+     No automatic prograde/vertical lock. W/S, A/D, Q/E (or the pitch slider)
+     drive a damped angular rate so the craft turns crisply without spinning. */
+  const pitchMin = state.type === 'plane' ? -15 : 0;
+  const gimbalActive = Boolean(state.stages[state.stageIndex]?.thrust > 0) && state.throttle > 0.02;
+  // Gimballed engines add authority on top of the reaction wheels.
+  const authority = gimbalActive ? 1.4 : 1;
+  const steer = controls.steer || {};
+  const steerPitch = Number.isFinite(steer.pitch) ? steer.pitch : 0;
+  const steerYaw = Number.isFinite(steer.yaw) ? steer.yaw : 0;
+  const steerRoll = Number.isFinite(steer.roll) ? steer.roll : 0;
+
+  if (steerPitch !== 0) {
+    state.pitchRate = clampRate((state.pitchRate || 0) + steerPitch * 34 * authority * dt, 46);
+  } else if (controls.pitch !== undefined) {
+    // Pitch slider: slew the attitude toward the commanded angle at a finite rate.
+    const target = Math.min(90, Math.max(pitchMin, controls.pitch));
+    const delta = target - state.pitch;
+    const rate = Math.sign(delta) * Math.min(Math.abs(delta) * 5.5, 30) * authority;
+    state.pitchRate = clampRate((state.pitchRate || 0) * 0.35 + rate, 46);
   }
-  // Manual steering: A/D yaw the heading, Q/E roll about the thrust axis.
+
+  // A/D yaw the heading, Q/E roll about the thrust axis.
+  if (steerYaw !== 0) {
+    state.yawRate = clampRate((state.yawRate || 0) + steerYaw * 42 * authority * dt, 60);
+  }
+  if (steerRoll !== 0) {
+    state.rollRate = clampRate((state.rollRate || 0) + steerRoll * 72 * authority * dt, 110);
+  }
+  // Legacy analogue yaw/roll inputs from other flight controllers.
   if (Number.isFinite(controls.yaw) && controls.yaw !== 0) {
-    state.yaw = (((state.yaw || 0) + controls.yaw * 26 * dt + 540) % 360) - 180;
+    state.yawRate = clampRate((state.yawRate || 0) + controls.yaw * 26 * authority * dt, 60);
   }
   if (Number.isFinite(controls.roll) && controls.roll !== 0) {
-    state.roll = Math.max(-70, Math.min(70, (state.roll || 0) + controls.roll * 55 * dt));
-  } else {
-    state.roll = (state.roll || 0) * Math.max(0, 1 - dt * 1.4);
+    state.rollRate = clampRate((state.rollRate || 0) + controls.roll * 55 * authority * dt, 110);
   }
+
+  // Smooth damping so the vessel settles instead of oscillating forever.
+  const damp = Math.max(0, 1 - dt * 3.2);
+  state.pitchRate = (state.pitchRate || 0) * damp;
+  state.yawRate = (state.yawRate || 0) * damp;
+  state.rollRate = (state.rollRate || 0) * damp;
+
+  state.pitch = Math.min(90, Math.max(pitchMin, state.pitch + (state.pitchRate || 0) * dt));
+  state.yaw = (((state.yaw || 0) + (state.yawRate || 0) * dt + 540) % 360) - 180;
+  state.roll = Math.max(-70, Math.min(70, (state.roll || 0) + (state.rollRate || 0) * dt));
   if (state.type === 'plane' && Math.abs(state.roll || 0) > 1) {
     // Banked wings curve the flight path.
     state.yaw = (((state.yaw || 0) + state.roll * 0.06 * dt + 540) % 360) - 180;

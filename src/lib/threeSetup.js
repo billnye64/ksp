@@ -2,6 +2,38 @@ import * as THREE from 'three';
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+export const SHADOW_MAP_SIZE = 2048;
+
+/** Highest anisotropy the GPU supports (capped to keep texture memory sane). */
+export function maxAnisotropy(renderer) {
+  const supported = renderer?.capabilities?.getMaxAnisotropy?.() || 1;
+  return Math.min(8, supported);
+}
+
+/**
+ * Sharpen every material texture in a scene graph: anisotropic filtering keeps
+ * planetary, terrain and part textures from smearing at grazing angles.
+ */
+export function applySceneAnisotropy(root, renderer) {
+  if (!root?.traverse) return;
+  const level = maxAnisotropy(renderer);
+  const slots = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'];
+  root.traverse((child) => {
+    const material = child.material;
+    if (!material) return;
+    const list = Array.isArray(material) ? material : [material];
+    list.forEach((mat) => {
+      slots.forEach((slot) => {
+        const texture = mat[slot];
+        if (texture && 'anisotropy' in texture && texture.anisotropy !== level) {
+          texture.anisotropy = level;
+          texture.needsUpdate = true;
+        }
+      });
+    });
+  });
+}
+
 export function createRenderer(canvas, { alpha = false, antialias = true, pixelRatio, shadows = true } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -19,6 +51,10 @@ export function createRenderer(canvas, { alpha = false, antialias = true, pixelR
 export function resizeToDisplay(renderer, camera, canvas) {
   const width = canvas.clientWidth || 1;
   const height = canvas.clientHeight || 1;
+  // Retina / high-DPI: keep the drawing buffer matched to the CSS box so the
+  // canvas is never upscaled from a low-resolution buffer.
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   if (canvas.width === Math.floor(width * renderer.getPixelRatio()) &&
       canvas.height === Math.floor(height * renderer.getPixelRatio())) {
     return;
