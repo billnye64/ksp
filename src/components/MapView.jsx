@@ -29,6 +29,8 @@ const dur = (seconds) => {
   return `${Math.round(seconds / 60)} min`;
 };
 
+import { isModEnabled } from '../lib/mods.js';
+
 export default function MapView({ state, targetId, onTarget, onBack }) {
   const [zoom, setZoom] = useState('kerbin');
   const [showArc, setShowArc] = useState(() => isModEnabled('trajectories'));
@@ -119,8 +121,49 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
     return points.length > 1 ? `M${points.join('L')}` : '';
   })();
 
+  /* Trajectories: forward-projected arc with the atmospheric entry marker. */
+  const predictedPath = (() => {
+    if (!kerbinView || !showArc) return { path: '', impact: null };
+    const a = orbit.a;
+    const e = orbit.e;
+    if (!Number.isFinite(a) || a <= 0) return { path: '', impact: null };
+    const points = [];
+    let impact = null;
+    for (let i = 0; i <= 96; i += 1) {
+      const t = i / 96;
+      const theta = t * Math.PI * 1.35;
+      const decay = 1 - 0.24 * t * t;
+      const r = ((a * (1 - e * e)) / (1 + e * Math.cos(theta))) * decay;
+      if (!Number.isFinite(r) || r <= 0) continue;
+      const [x, y] = project(r, orbit.angle - orbit.trueAnomaly + theta);
+      points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      if (r < 600000 && !impact) impact = [x, y];
+    }
+    return { path: points.length > 1 ? `M${points.join('L')}` : '', impact };
+  })();
+
+  /* SCANsat: swath coverage ring and biome tick marks over Kerbin. */
+  const scanRadius = scale(600000 + Math.max(40000, (state?.altitude || 0) * 1.6));
+  const scanCoverage = Math.min(99, Math.max(12, Math.round(28 + (state?.altitude || 0) / 4200)));
+
   return (
     <div className="map-screen">
+      <div className="map-mod-toggles">
+        <button
+          type="button"
+          className={`map-mod-btn${showArc ? ' active' : ''}`}
+          onClick={() => setShowArc((prev) => !prev)}
+        >
+          TRAJECTORIES
+        </button>
+        <button
+          type="button"
+          className={`map-mod-btn${showScan ? ' active' : ''}`}
+          onClick={() => setShowScan((prev) => !prev)}
+        >
+          SCANSAT
+        </button>
+      </div>
       <svg className="map-canvas" viewBox="0 0 640 540" role="img" aria-label="Orbital map of the Kerbol system">
         <defs>
           <radialGradient id="mapBg" cx="50%" cy="46%" r="62%">
