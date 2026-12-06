@@ -1,69 +1,125 @@
-import { useMemo } from 'react';
-import { MOONS, KERBIN_RADIUS, moonAngle, orbitalState, transferPlan } from '../lib/physics.js';
+import { useMemo, useState } from 'react';
+import { orbitalState } from '../lib/physics.js';
+import {
+  BODIES,
+  BODY_MAP,
+  KERBIN_MOONS,
+  TARGET_GROUPS,
+  bodyAngle,
+  bodyPosition,
+  transferToBody,
+} from '../lib/solarSystem.js';
 
 const CX = 320;
 const CY = 268;
 const MAX_R = 246;
-const MAX_ORBIT = 47000000;
-
-const scale = (metres) => MAX_R * Math.sqrt(Math.max(0, metres) / MAX_ORBIT);
-const project = (radius, angle) => [
-  CX + scale(radius) * Math.cos(-angle),
-  CY + scale(radius) * Math.sin(-angle),
-];
+const KERBIN_VIEW_MAX = 47000000;
+const SYSTEM_MAX = 90118820000;
 
 const km = (metres) =>
-  Number.isFinite(metres) ? `${Math.round(metres / 1000).toLocaleString('en-US')} km` : '∞';
+  !Number.isFinite(metres) ? '∞' : `${Math.round(metres / 1000).toLocaleString('en-US')} km`;
 
 const deg = (radians) => `${(((radians * 180) / Math.PI + 540) % 360 - 180).toFixed(1)}°`;
 
-/** Sample a conic (radius vs angle) into an SVG path. */
-function conicPath(a, e, rotation, from = 0, to = Math.PI * 2, steps = 160) {
-  if (!Number.isFinite(a) || a <= 0) return '';
-  const points = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const theta = from + ((to - from) * i) / steps;
-    const r = (a * (1 - e * e)) / (1 + e * Math.cos(theta));
-    if (!Number.isFinite(r) || r <= 0) continue;
-    const [x, y] = project(r, rotation + theta);
-    points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-  }
-  return points.length > 1 ? `M${points.join('L')}` : '';
-}
+const dur = (seconds) => {
+  if (!Number.isFinite(seconds)) return '∞';
+  if (seconds > 86400 * 365) return `${(seconds / (86400 * 365)).toFixed(1)} yr`;
+  if (seconds > 86400) return `${(seconds / 86400).toFixed(1)} d`;
+  if (seconds > 3600) return `${(seconds / 3600).toFixed(1)} h`;
+  return `${Math.round(seconds / 60)} min`;
+};
 
 export default function MapView({ state, targetId, onTarget, onBack }) {
-  const target = MOONS.find((moon) => moon.id === targetId) || MOONS[0];
+  const [zoom, setZoom] = useState('kerbin');
+  const target = BODY_MAP[targetId] || BODY_MAP.minmus;
   const orbit = useMemo(() => orbitalState(state), [state]);
-  const plan = useMemo(() => transferPlan(state, target), [state, target]);
-  const debris = (state.debris || []).filter((piece) => !piece.faded);
+  const plan = useMemo(() => transferToBody(state, target), [state, target]);
+  const debris = (state?.debris || []).filter((piece) => !piece.faded);
 
-  const vesselPos = project(orbit.r, orbit.angle);
-  const moons = MOONS.map((moon) => ({
-    moon,
-    pos: project(moon.orbitRadius, moonAngle(state, moon)),
-  }));
-  const targetPos = moons.find((entry) => entry.moon.id === target.id).pos;
+  const kerbinView = zoom === 'kerbin';
+  const maxOrbit = kerbinView ? KERBIN_VIEW_MAX : SYSTEM_MAX;
+  const scale = (metres) => MAX_R * Math.sqrt(Math.max(0, metres) / maxOrbit);
 
-  const vesselOrbitPath = conicPath(orbit.a, orbit.e, orbit.angle - orbit.trueAnomaly);
-  const transferE = (target.orbitRadius - orbit.r) / (target.orbitRadius + orbit.r);
-  const transferPath = conicPath(
-    plan.aT,
-    Math.abs(transferE),
-    orbit.angle,
-    0,
-    Math.PI,
-    90,
-  );
-  const soiRadius = scale(target.soi);
+  const kerbinPos = bodyPosition(state, BODY_MAP.kerbin);
+  const kerbinPx = kerbinView ? [CX, CY] : [CX + scale(kerbinPos.x) * 0.9, CY - scale(kerbinPos.y) * 0.9];
+
+  const project = (radius, angle, centre = kerbinPx) => [
+    centre[0] + scale(radius) * Math.cos(-angle),
+    centre[1] + scale(radius) * Math.sin(-angle),
+  ];
+
+  const vesselPos = kerbinView
+    ? project(orbit.r, orbit.angle)
+    : project(Math.hypot(kerbinPos.x, kerbinPos.y), Math.atan2(kerbinPos.y, kerbinPos.x));
+
+  const targetPos = (() => {
+    if (kerbinView && target.parent === 'kerbin') return project(target.orbitRadius, bodyAngle(state, target));
+    if (target.id === 'kerbin') return kerbinPx;
+    const pos = bodyPosition(state, target);
+    const parent = target.type === 'moon' ? bodyPosition(state, BODY_MAP[target.parent]) : { x: 0, y: 0 };
+    const parentPx =
+      target.type === 'moon'
+        ? [kerbinPx[0] + scale(parent.x - kerbinPos.x), kerbinPx[1] - scale(parent.y - kerbinPos.y)]
+        : [CX, CY];
+    return [parentPx[0] + scale(pos.x - parent.x), parentPx[1] - scale(pos.y - parent.y)];
+  })();
+
+  // heliocentric orbits
+  const planetOrbits = BODIES.filter((body) => body.type === 'planet');
+  const moonBodies = BODIES.filter((body) => body.type === 'moon');
+
+  const vesselOrbitPath = (() => {
+    if (!kerbinView) return '';
+    const a = orbit.a;
+    const e = orbit.e;
+    if (!Number.isFinite(a) || a <= 0) return '';
+    const points = [];
+    for (let i = 0; i <= 140; i += 1) {
+      const theta = (i / 140) * Math.PI * 2;
+      const r = (a * (1 - e * e)) / (1 + e * Math.cos(theta));
+      if (!Number.isFinite(r) || r <= 0) continue;
+      const [x, y] = project(r, orbit.angle - orbit.trueAnomaly + theta);
+      points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    return points.length > 1 ? `M${points.join('L')}` : '';
+  })();
+
+  const transferPath = (() => {
+    const a = plan.aT;
+    if (!Number.isFinite(a) || a <= 0) return '';
+    if (kerbinView && plan.local) {
+      const r2 = target.orbitRadius;
+      const r1 = orbit.r;
+      const e = Math.abs((r2 - r1) / (r2 + r1));
+      const points = [];
+      for (let i = 0; i <= 90; i += 1) {
+        const theta = (i / 90) * Math.PI;
+        const r = (a * (1 - e * e)) / (1 + e * Math.cos(theta));
+        if (!Number.isFinite(r) || r <= 0) continue;
+        const [x, y] = project(r, orbit.angle + theta);
+        points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      return points.length > 1 ? `M${points.join('L')}` : '';
+    }
+    if (kerbinView) return '';
+    // heliocentric ellipse Kerbin -> target
+    const r1 = Math.hypot(kerbinPos.x, kerbinPos.y);
+    const r2 = target.orbitRadius;
+    const e = Math.abs((r2 - r1) / (r2 + r1));
+    const points = [];
+    const start = Math.atan2(kerbinPos.y, kerbinPos.x);
+    for (let i = 0; i <= 110; i += 1) {
+      const theta = (i / 110) * Math.PI;
+      const r = (a * (1 - e * e)) / (1 + e * Math.cos(theta));
+      if (!Number.isFinite(r) || r <= 0) continue;
+      points.push(`${(CX + scale(r) * Math.cos(start + theta)).toFixed(1)},${(CY - scale(r) * Math.sin(start + theta)).toFixed(1)}`);
+    }
+    return points.length > 1 ? `M${points.join('L')}` : '';
+  })();
 
   return (
     <div className="map-screen">
-      <svg
-        className="map-canvas"
-        viewBox="0 0 640 540"
-        role="img"
-        aria-label="Orbital map around Kerbin"
-      >
+      <svg className="map-canvas" viewBox="0 0 640 540" role="img" aria-label="Orbital map of the Kerbol system">
         <defs>
           <radialGradient id="mapBg" cx="50%" cy="46%" r="62%">
             <stop offset="0%" stopColor="#0b1724" />
@@ -73,6 +129,11 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
             <stop offset="0%" stopColor="#3f8fd0" />
             <stop offset="60%" stopColor="#1f5f96" />
             <stop offset="100%" stopColor="#0d3355" />
+          </radialGradient>
+          <radialGradient id="kerbolGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#fff3b0" />
+            <stop offset="45%" stopColor="#ffd964" />
+            <stop offset="100%" stopColor="rgba(255,217,100,0)" />
           </radialGradient>
           <radialGradient id="soiFill" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="rgba(229,184,34,0.22)" />
@@ -84,34 +145,142 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
         {Array.from({ length: 70 }).map((_, index) => {
           const x = (index * 97) % 640;
           const y = (index * 53) % 540;
-          const r = index % 7 === 0 ? 1.3 : 0.8;
-          return <circle key={index} cx={x} cy={y} r={r} fill="#8fa8c0" opacity="0.35" />;
+          return <circle key={index} cx={x} cy={y} r={index % 7 === 0 ? 1.3 : 0.8} fill="#8fa8c0" opacity="0.35" />;
         })}
 
-        {moons.map(({ moon, pos }) => (
+        {!kerbinView && (
+          <>
+            <circle cx={CX} cy={CY} r="46" fill="url(#kerbolGlow)" />
+            <circle cx={CX} cy={CY} r="9" fill="#ffd964" />
+            <text x={CX} y={CY + 24} textAnchor="middle" className="map-planet-label">
+              KERBOL
+            </text>
+          </>
+        )}
+
+        {planetOrbits.map((planet) => (
           <circle
-            key={`orbit-${moon.id}`}
+            key={`orbit-${planet.id}`}
             cx={CX}
             cy={CY}
-            r={scale(moon.orbitRadius)}
+            r={scale(planet.orbitRadius)}
             fill="none"
-            stroke={moon.id === target.id ? 'rgba(229,184,34,0.45)' : 'rgba(120,150,180,0.22)'}
+            stroke={planet.id === target.id ? 'rgba(229,184,34,0.5)' : 'rgba(120,150,180,0.22)'}
             strokeWidth="1"
             strokeDasharray="3 5"
           />
         ))}
 
-        <circle cx={CX} cy={CY} r={scale(KERBIN_RADIUS) + 5} fill="none" stroke="#7fd7ff" strokeWidth="2" opacity="0.35" />
-        <circle cx={CX} cy={CY} r={scale(KERBIN_RADIUS)} fill="url(#kerbinFill)" stroke="#9fd8ff" strokeWidth="1.2" />
-        <text x={CX} y={CY + 3} textAnchor="middle" className="map-planet-label">
-          KERBIN
-        </text>
+        {kerbinView &&
+          KERBIN_MOONS.map((moon) => (
+            <circle
+              key={`korbit-${moon.id}`}
+              cx={kerbinPx[0]}
+              cy={kerbinPx[1]}
+              r={scale(moon.orbitRadius)}
+              fill="none"
+              stroke={moon.id === target.id ? 'rgba(229,184,34,0.45)' : 'rgba(120,150,180,0.22)'}
+              strokeWidth="1"
+              strokeDasharray="3 5"
+            />
+          ))}
 
-        <circle cx={targetPos[0]} cy={targetPos[1]} r={soiRadius} fill="url(#soiFill)" stroke="rgba(229,184,34,0.55)" strokeWidth="1" strokeDasharray="4 4" />
-
-        {vesselOrbitPath && (
-          <path d={vesselOrbitPath} fill="none" stroke="#8fe36b" strokeWidth="1.6" opacity="0.85" />
+        {/* central body of the current view */}
+        {kerbinView ? (
+          <>
+            <circle cx={kerbinPx[0]} cy={kerbinPx[1]} r={scale(600000) + 5} fill="none" stroke="#7fd7ff" strokeWidth="2" opacity="0.35" />
+            <circle cx={kerbinPx[0]} cy={kerbinPx[1]} r={Math.max(6, scale(600000))} fill="url(#kerbinFill)" stroke="#9fd8ff" strokeWidth="1.2" />
+            <text x={kerbinPx[0]} y={kerbinPx[1] + 3} textAnchor="middle" className="map-planet-label">
+              KERBIN
+            </text>
+          </>
+        ) : (
+          planetOrbits.map((planet) => {
+            const pos = bodyPosition(state, planet);
+            const x = CX + scale(pos.x) * 0.9;
+            const y = CY - scale(pos.y) * 0.9;
+            const isTarget = planet.id === target.id;
+            return (
+              <g
+                key={planet.id}
+                className={`map-moon ${isTarget ? 'target' : ''}`}
+                onClick={() => onTarget(planet.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') onTarget(planet.id);
+                }}
+              >
+                <circle cx={x} cy={y} r="14" fill="transparent" />
+                <circle cx={x} cy={y} r={isTarget ? 7 : 5.5} fill={planet.color} stroke="#0b1724" strokeWidth="1.2" />
+                <text x={x} y={y - 13} textAnchor="middle" className="map-moon-label">
+                  {planet.name.toUpperCase()}
+                </text>
+              </g>
+            );
+          })
         )}
+
+        {kerbinView &&
+          KERBIN_MOONS.map((moon) => {
+            const pos = project(moon.orbitRadius, bodyAngle(state, moon));
+            const isTarget = moon.id === target.id;
+            return (
+              <g
+                key={moon.id}
+                className={`map-moon ${isTarget ? 'target' : ''}`}
+                onClick={() => onTarget(moon.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') onTarget(moon.id);
+                }}
+              >
+                <circle cx={pos[0]} cy={pos[1]} r="13" fill="transparent" />
+                <circle cx={pos[0]} cy={pos[1]} r={isTarget ? 6.5 : 5} fill={moon.color} stroke="#0b1724" strokeWidth="1.2" />
+                <text x={pos[0]} y={pos[1] - 12} textAnchor="middle" className="map-moon-label">
+                  {moon.name.toUpperCase()}
+                </text>
+              </g>
+            );
+          })}
+
+        {moonBodies
+          .filter((moon) => moon.parent !== 'kerbin' && !kerbinView)
+          .map((moon) => {
+            const parent = BODY_MAP[moon.parent];
+            const parentPos = bodyPosition(state, parent);
+            const angle = bodyAngle(state, moon);
+            const x = CX + scale(parentPos.x) * 0.9 + Math.cos(angle) * 9;
+            const y = CY - scale(parentPos.y) * 0.9 - Math.sin(angle) * 9;
+            return (
+              <circle
+                key={moon.id}
+                cx={x}
+                cy={y}
+                r={moon.id === target.id ? 3.4 : 2.2}
+                fill={moon.color}
+                stroke="#0b1724"
+                strokeWidth="0.8"
+                onClick={() => onTarget(moon.id)}
+                className="map-moon"
+              />
+            );
+          })}
+
+        {Number.isFinite(target.soi) && scale(target.soi) > 6 && (
+          <circle
+            cx={targetPos[0]}
+            cy={targetPos[1]}
+            r={scale(target.soi)}
+            fill="url(#soiFill)"
+            stroke="rgba(229,184,34,0.55)"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+        )}
+
+        {vesselOrbitPath && <path d={vesselOrbitPath} fill="none" stroke="#8fe36b" strokeWidth="1.6" opacity="0.85" />}
         {transferPath && (
           <path
             d={transferPath}
@@ -128,29 +297,10 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
           y1={CY}
           x2={targetPos[0]}
           y2={targetPos[1]}
-          stroke="rgba(229,184,34,0.35)"
+          stroke="rgba(229,184,34,0.3)"
           strokeWidth="1"
           strokeDasharray="2 6"
         />
-
-        {moons.map(({ moon, pos }) => (
-          <g
-            key={moon.id}
-            className={`map-moon ${moon.id === target.id ? 'target' : ''}`}
-            onClick={() => onTarget(moon.id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') onTarget(moon.id);
-            }}
-          >
-            <circle cx={pos[0]} cy={pos[1]} r="13" fill="transparent" />
-            <circle cx={pos[0]} cy={pos[1]} r={moon.id === target.id ? 6.5 : 5} fill={moon.color} stroke="#0b1724" strokeWidth="1.2" />
-            <text x={pos[0]} y={pos[1] - 12} textAnchor="middle" className="map-moon-label">
-              {moon.name.toUpperCase()}
-            </text>
-          </g>
-        ))}
 
         <g className="map-vessel" transform={`translate(${vesselPos[0]} ${vesselPos[1]})`}>
           <circle r="11" fill="none" stroke="#8fe36b" strokeWidth="1" opacity="0.5" />
@@ -177,15 +327,37 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
         </button>
         <div className="map-title">
           <strong>ORBITAL MAP</strong>
-          <span>Kerbin system · flight running in background</span>
+          <span>
+            {kerbinView ? 'Kerbin system' : 'Kerbol system · 17 bodies'} · flight running in background
+          </span>
+        </div>
+        <div className="map-zoom">
+          <button
+            type="button"
+            className={`ck-chip ${kerbinView ? 'is-on' : ''}`}
+            onClick={() => setZoom('kerbin')}
+          >
+            KERBIN
+          </button>
+          <button
+            type="button"
+            className={`ck-chip ${!kerbinView ? 'is-on' : ''}`}
+            onClick={() => setZoom('system')}
+          >
+            KERBOL SYSTEM
+          </button>
         </div>
         <label className="map-target-select">
           <span>Target</span>
           <select value={target.id} onChange={(event) => onTarget(event.target.value)}>
-            {MOONS.map((moon) => (
-              <option key={moon.id} value={moon.id}>
-                {moon.name}
-              </option>
+            {TARGET_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.bodies.map((body) => (
+                  <option key={body.id} value={body.id}>
+                    {body.name}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -209,12 +381,20 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
             </dd>
           </div>
           <div>
-            <dt>Transfer Δv</dt>
+            <dt>Ejection Δv</dt>
             <dd>{Math.round(plan.deltaV)} m/s</dd>
           </div>
           <div>
+            <dt>Capture Δv</dt>
+            <dd>{Math.round(plan.deltaVCapture || 0)} m/s</dd>
+          </div>
+          <div>
             <dt>Time of flight</dt>
-            <dd>{Math.round(plan.tof / 60)} min</dd>
+            <dd>{dur(plan.tof)}</dd>
+          </div>
+          <div>
+            <dt>Target SOI</dt>
+            <dd>{km(target.soi)}</dd>
           </div>
           <div>
             <dt>Debris tracked</dt>
@@ -226,7 +406,7 @@ export default function MapView({ state, targetId, onTarget, onBack }) {
           <span>
             {plan.capture
               ? `Trajectory enters the ${target.name} sphere of influence (${km(target.soi)}).`
-              : `Raise apoapsis to ${km(target.orbitRadius - target.soi)} to reach the ${target.name} SOI.`}
+              : `Warp until the phase angle reaches ${deg(plan.phaseRequired)} to open the ${target.name} window.`}
           </span>
         </div>
         <p className={`map-burn ${plan.aligned ? 'ready' : ''}`}>
