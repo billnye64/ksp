@@ -5,6 +5,8 @@ import { buildCraftObject, createParachute, createPlume } from '../lib/threePart
 import { buildCampusWorld } from './KSCScene.jsx';
 import { createWalker } from '../lib/kerbal.js';
 import { LAUNCH_SITES, launchSiteFor } from '../data/buildings.js';
+import { plasmaColor } from '../lib/reentry.js';
+import { isModEnabled } from '../lib/mods.js';
 
 const SKY_LOW = new THREE.Color('#8fc4e2');
 const SKY_HIGH = new THREE.Color('#05080d');
@@ -33,14 +35,28 @@ function starField() {
   return new THREE.Points(geometry, material);
 }
 
-export default function FlightScene({ craft, state, view = 'chase', launchSite, eva = false, onExitEva, crewName }) {
+export default function FlightScene({
+  craft,
+  state,
+  view = 'chase',
+  launchSite,
+  eva = false,
+  onExitEva,
+  crewName,
+  thermal = null,
+}) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const stateRef = useRef(state);
+  const thermalRef = useRef(thermal);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    thermalRef.current = thermal;
+  }, [thermal]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -125,6 +141,62 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite, 
     chute.visible = false;
     vessel.add(chute);
 
+    /* ---------------------------------------- Firefly / Deadly Reentry plasma */
+    const plasmaGroup = new THREE.Group();
+    const plasmaShell = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 14),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#7c6cff'),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    );
+    plasmaShell.scale.setScalar(Math.max(span, height) * 0.85);
+    plasmaShell.position.y = height * 0.5;
+    plasmaGroup.add(plasmaShell);
+
+    const plasmaTrail = [];
+    for (let i = 0; i < 44; i += 1) {
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28 + Math.random() * 0.55, 5, 4),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color('#ffb347'),
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      spark.userData.seed = Math.random();
+      spark.userData.speed = 0.6 + Math.random() * 1.6;
+      plasmaGroup.add(spark);
+      plasmaTrail.push(spark);
+    }
+    vessel.add(plasmaGroup);
+
+    // Waterfall: an extra additive glow sleeve around every engine plume.
+    const waterfall = isModEnabled('waterfall');
+    if (waterfall) {
+      plumes.forEach(({ mesh }) => {
+        const glow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 1.35, 3.4, 10, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color('#8fd4ff'),
+            transparent: true,
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          }),
+        );
+        glow.position.y = -1.9;
+        mesh.add(glow);
+      });
+    }
+
     // EVA: a controllable Kerbal walks the pad next to the vessel.
     let walker = null;
     if (eva) {
@@ -145,6 +217,15 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite, 
 
     orbit.target.set(0, height * 0.5, 0);
     orbit.distance = Math.max(isPlane ? 24 : 18, height * 1.9, span * 1.7);
+
+    /* FreeIVA: sit the camera inside the command pod looking out the window. */
+    const interior = view === 'iva';
+    if (interior) {
+      model.visible = false;
+      orbit.target.set(0, height * 0.72, 0);
+      orbit.distance = 5.2;
+      orbit.phi = 1.36;
+    }
     orbit.apply();
 
     const resize = () => resizeToDisplay(renderer, camera, container);
@@ -190,6 +271,27 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite, 
       });
 
       chute.visible = Boolean(s.chuteDeployed);
+
+      const heat = thermalRef.current;
+      const plasma = heat?.plasma || 0;
+      plasmaGroup.visible = plasma > 0.02;
+      if (plasmaGroup.visible) {
+        const tint = plasmaColor(plasma);
+        plasmaShell.material.color.set(tint);
+        plasmaShell.material.opacity = Math.min(0.72, plasma * 0.62) * (0.85 + Math.sin(now * 0.012) * 0.15);
+        plasmaShell.scale.setScalar(Math.max(span, height) * (0.8 + plasma * 0.35));
+        plasmaTrail.forEach((spark) => {
+          const phase = (now * 0.0012 * spark.userData.speed + spark.userData.seed) % 1;
+          spark.position.set(
+            (spark.userData.seed - 0.5) * span * 1.1,
+            -phase * height * 1.9,
+            (Math.sin(spark.userData.seed * 9.1) * 0.5) * span * 0.7,
+          );
+          spark.material.color.set(tint);
+          spark.material.opacity = plasma * 0.75 * (1 - phase);
+          spark.scale.setScalar(0.7 + (1 - phase) * 0.9);
+        });
+      }
       if (chute.visible) {
         const agl = Math.max(0, Number(s.altitude ?? 0));
         // reefing: 0.05 on deployment high up, fully open as altitude drops
@@ -228,6 +330,20 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite, 
   return (
     <div className="flight-scene" ref={containerRef}>
       <canvas ref={canvasRef} />
+      {view === 'iva' && (
+        <div className="iva-frame" aria-label="FreeIVA interior view">
+          <span className="iva-window" />
+          <div className="iva-meta">
+            <strong>FREEIVA · CABIN VIEW</strong>
+            <span>{crewName || 'Jebediah Kerman'} at the forward window</span>
+          </div>
+          <div className="iva-dash">
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
