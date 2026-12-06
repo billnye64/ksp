@@ -38,6 +38,7 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   const [warp, setWarp] = useState(1);
   const [view, setView] = useState('chase');
   const [mapOpen, setMapOpen] = useState(false);
+  const [eva, setEva] = useState(false);
   const [targetId, setTargetId] = useState('mun');
   const [summary, setSummary] = useState(null);
   const [savedRecording, setSavedRecording] = useState(false);
@@ -216,9 +217,18 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   return (
     <div className="flight-wrap">
       <div className="flight-main">
-        <FlightScene craft={craft} state={state} view={view} />
+        <FlightScene
+          craft={craft}
+          state={state}
+          view={view}
+          eva={eva}
+          crewName={craft?.crew?.[0]}
+          onExitEva={() => setEva(false)}
+        />
 
         <FlightCockpit
+          onEva={() => setEva((value) => !value)}
+          evaActive={eva}
           craft={craft}
           state={state}
           telemetry={telemetryNow}
