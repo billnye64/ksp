@@ -4,6 +4,7 @@
  * Units: mass in tonnes, thrust in kN, Isp in seconds, size in metres,
  * resource amounts in KSP-style units.
  */
+import { MOTORSPORT_PARTS } from './motorsport.js';
 
 const ROCKET = { top: true, bottom: true, radial: false };
 const STACK_TOP = { top: true, bottom: false, radial: false };
@@ -1008,6 +1009,9 @@ export const PARTS = [
     tech: 'supersonic',
   }),
 ];
+
+/* Motorsport hardware (F1 / GT cars) shares the same catalog. */
+PARTS.push(...MOTORSPORT_PARTS);
 
 export const PART_MAP = Object.fromEntries(PARTS.map((part) => [part.id, part]));
 
