@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitCamera, createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
 import { buildCraftObject, createParachute, createPlume } from '../lib/threeParts.js';
 import { buildCampusWorld } from './KSCScene.jsx';
+import { createWalker } from '../lib/kerbal.js';
 import { LAUNCH_SITES, launchSiteFor } from '../data/buildings.js';
 
 const SKY_LOW = new THREE.Color('#8fc4e2');
@@ -32,7 +33,7 @@ function starField() {
   return new THREE.Points(geometry, material);
 }
 
-export default function FlightScene({ craft, state, view = 'chase', launchSite }) {
+export default function FlightScene({ craft, state, view = 'chase', launchSite, eva = false, onExitEva, crewName }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const stateRef = useRef(state);
@@ -124,6 +125,24 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite }
     chute.visible = false;
     vessel.add(chute);
 
+    // EVA: a controllable Kerbal walks the pad next to the vessel.
+    let walker = null;
+    if (eva) {
+      walker = createWalker({
+        scene,
+        camera,
+        domElement: canvas,
+        spawn: new THREE.Vector3(isPlane ? 9 : 7, 0, 7),
+        groundHeight: 0,
+        bounds: 70,
+        suit: 'eva',
+        name: crewName || 'Jebediah Kerman',
+        onBoard: () => onExitEva?.(),
+      });
+      walker.enable();
+      walker.kerbal.visible = true;
+    }
+
     orbit.target.set(0, height * 0.5, 0);
     orbit.distance = Math.max(isPlane ? 24 : 18, height * 1.9, span * 1.7);
     orbit.apply();
@@ -185,8 +204,14 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite }
       }
 
       orbit.target.y = height * 0.5 + altitude * 0;
-      orbit.update?.(dt);
-      orbit.apply();
+      if (walker) {
+        // the Kerbal rides the ground as the vessel climbs away
+        walker.state.groundHeight = -altitude;
+        walker.update(dt);
+      } else {
+        orbit.update?.(dt);
+        orbit.apply();
+      }
       renderer.render(scene, camera);
     };
     raf = requestAnimationFrame(tick);
@@ -195,9 +220,10 @@ export default function FlightScene({ craft, state, view = 'chase', launchSite }
       disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      if (walker) walker.dispose();
       disposeScene(scene, renderer);
     };
-  }, [craft, view, launchSite]);
+  }, [craft, view, launchSite, eva]);
 
   return (
     <div className="flight-scene" ref={containerRef}>
