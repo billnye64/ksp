@@ -436,6 +436,76 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
     }
   }
 
+  // ── bay door detailing: track, threshold stripes, bollards, toe-boards ──
+  const doorZ = HALL.depth / 2;
+  const hazardYellow = standard('#e0b23c', { metalness: 0.35, roughness: 0.6 });
+  const hazardBlack = standard('#141a1c', { metalness: 0.3, roughness: 0.7 });
+
+  // overhead door track and drive motor housing
+  const track = new THREE.Mesh(
+    new THREE.BoxGeometry(doorW + 2.4, 0.28, 0.9),
+    standard('#6f787b', { metalness: 0.6, roughness: 0.45 }),
+  );
+  track.position.set(0, doorH + 0.95, doorZ + 0.55);
+  world.add(track);
+  const doorMotor = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.7, 0.7),
+    standard('#39413f', { metalness: 0.5, roughness: 0.5 }),
+  );
+  doorMotor.position.set(doorW / 2 - 1.4, doorH + 1.45, doorZ + 0.55);
+  world.add(doorMotor);
+
+  // painted hazard threshold inside the doorway, and a matching apron band outside
+  for (let i = 0; i < 14; i += 1) {
+    const inner = new THREE.Mesh(
+      new THREE.BoxGeometry(doorW / 14, 0.04, 1.5),
+      i % 2 ? hazardBlack : hazardYellow,
+    );
+    inner.position.set(-doorW / 2 + (i + 0.5) * (doorW / 14), 0.06, doorZ - 0.7);
+    world.add(inner);
+    const outer = new THREE.Mesh(
+      new THREE.BoxGeometry(doorW / 14, 0.04, 1.2),
+      i % 2 ? hazardYellow : hazardBlack,
+    );
+    outer.position.set(-doorW / 2 + (i + 0.5) * (doorW / 14), 0.06, doorZ + 2.1);
+    world.add(outer);
+  }
+
+  // safety bollards flanking the opening
+  for (const side of [-1, 1]) {
+    for (const offset of [1.6, 4.4]) {
+      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.5, 12), hazardYellow);
+      bollard.position.set(side * (doorW / 2 - offset), 0.75, doorZ + 1.4);
+      bollard.castShadow = true;
+      world.add(bollard);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.28, 12), hazardBlack);
+      band.position.set(side * (doorW / 2 - offset), 1.2, doorZ + 1.4);
+      world.add(band);
+    }
+  }
+
+  // yellow toe-boards along every catwalk edge
+  for (const side of [-1, 1]) {
+    for (const level of [5.4, 9.2]) {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, HALL.depth - 3), hazardYellow);
+      toe.position.set(side * (HALL.width / 2 - 1.6) - side * 1.5, level + 0.15, 0);
+      world.add(toe);
+    }
+  }
+
+  // daylight spilling in through the open doors
+  const daylight = new THREE.Mesh(
+    new THREE.PlaneGeometry(doorW - 1, doorH - 1),
+    new THREE.MeshBasicMaterial({
+      color: '#dfeeff',
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
+  );
+  daylight.position.set(0, doorH / 2, doorZ + 2.4);
+  world.add(daylight);
+
   // wall signage
   const signMat = new THREE.MeshStandardMaterial({
     map: textTexture('VEHICLE ASSEMBLY BUILDING', { wide: 2048, size: 150 }),
