@@ -1,16 +1,21 @@
 FROM node:26-alpine AS build
+RUN apk upgrade --no-cache
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+COPY package*.json ./
+RUN npm install
 COPY . .
-RUN npm run build
-
+# The build needs dev dependencies; they are removed before the copy below.
+RUN npm run build && npm prune --omit=dev
 FROM node:26-alpine
+# The date keys the build cache so this layer installs today's OS fixes; AppJet keeps it current on deploy.
+RUN echo "os-refresh 2026-12-06" && apk upgrade --no-cache
 WORKDIR /app
+COPY --from=build /app ./
 ENV NODE_ENV=production
-RUN echo "os-refresh 2026-12-05" && apk upgrade --no-cache
-COPY --from=build /app/dist ./dist
-COPY server.mjs ./server.mjs
+ENV PORT=3000
 EXPOSE 3000
-USER node
-CMD ["node", "server.mjs"]
+# IMPORTANT: your server MUST listen on 0.0.0.0 and process.env.PORT.
+RUN mkdir -p /app /home/appjet && chown -R 10001:10001 /app /home/appjet
+ENV HOME=/home/appjet
+USER 10001:10001
+CMD ["npm","start"]
