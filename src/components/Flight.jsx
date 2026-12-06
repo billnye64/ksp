@@ -104,6 +104,8 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   const thermalRef = useRef(createThermal(craft?.parts, getPart));
   const [thermal, setThermal] = useState(thermalRef.current);
   const chatterRef = useRef(false);
+  // Held flight-control keys: W/S pitch, A/D yaw, Q/E roll.
+  const steerKeys = useRef({});
   const reportedRef = useRef(false);
   const samplesRef = useRef([]);
   const lastSampleRef = useRef(0);
@@ -153,6 +155,15 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
       }
 
       let base = current;
+      const held = steerKeys.current;
+      const steerPitch = (held.KeyW ? 1 : 0) - (held.KeyS ? 1 : 0);
+      const steerYaw = (held.KeyD ? 1 : 0) - (held.KeyA ? 1 : 0);
+      const steerRoll = (held.KeyE ? 1 : 0) - (held.KeyQ ? 1 : 0);
+      if (steerPitch || steerYaw || steerRoll) {
+        // Any manual steering input drops the autopilot attitude hold.
+        controlsNow.autoPitch = false;
+      }
+      controlsNow.steer = { pitch: steerPitch, yaw: steerYaw, roll: steerRoll };
       if (modsOn.mechjeb && mjRef.current.open) {
         const out = mechjebStep(base, mjRef.current, realDt);
         if (out) {
@@ -272,10 +283,10 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         handleThrottle(Math.min(1, controls.current.throttle + 0.1));
       } else if (event.key === 'x' || event.key === 'X') {
         handleThrottle(Math.max(0, controls.current.throttle - 0.1));
-      } else if (event.key === 'q' || event.key === 'Q') {
-        handlePitch(Math.min(90, controls.current.pitch + 5));
-      } else if (event.key === 'e' || event.key === 'E') {
-        handlePitch(Math.max(0, controls.current.pitch - 5));
+      } else if (STEER_KEYS.includes(event.code)) {
+        event.preventDefault();
+        steerKeys.current[event.code] = true;
+        controls.current.autoPitch = false;
       } else if (event.key === 'p' || event.key === 'P') {
         handleChute();
       } else if (event.key === 't' || event.key === 'T') {
@@ -290,7 +301,14 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const onKeyUp = (event) => {
+      if (STEER_KEYS.includes(event.code)) steerKeys.current[event.code] = false;
+    };
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, [handleStage]);
 
   const revert = () => {

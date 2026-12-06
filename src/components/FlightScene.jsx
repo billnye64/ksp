@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { OrbitCamera, createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
+import { OrbitCamera, applySceneAnisotropy, createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
 import { buildCraftObject, createParachute, createPlume } from '../lib/threeParts.js';
 import { buildCampusWorld } from './KSCScene.jsx';
 import { createWalker } from '../lib/kerbal.js';
@@ -68,7 +68,7 @@ export default function FlightScene({
     const isPlane = site.id === 'runway' || craft?.type === 'plane';
 
     const renderer = createRenderer(canvas);
-    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.enabled = true;
 
     const scene = new THREE.Scene();
     scene.background = SKY_LOW.clone();
@@ -87,6 +87,15 @@ export default function FlightScene({
     scene.add(new THREE.HemisphereLight('#d6ecfa', '#3c5a38', 1.15));
     const sun = new THREE.DirectionalLight('#fff4dc', 2.1);
     sun.position.set(160, 220, 120);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 520;
+    sun.shadow.camera.left = -70;
+    sun.shadow.camera.right = 70;
+    sun.shadow.camera.top = 90;
+    sun.shadow.camera.bottom = -70;
+    sun.shadow.bias = -0.0007;
     scene.add(sun);
     const bounce = new THREE.DirectionalLight('#9fe08a', 0.35);
     bounce.position.set(-120, 30, -90);
@@ -97,6 +106,7 @@ export default function FlightScene({
     const world = buildCampusWorld();
     world.position.set(-site.position[0], -site.position[1], -site.position[2]);
     scene.add(world);
+    applySceneAnisotropy(world, renderer);
 
     const stars = starField();
     scene.add(stars);
@@ -118,6 +128,9 @@ export default function FlightScene({
     );
     // Lowest bounding-box point sits exactly on the pad deck / runway surface.
     model.position.y = -minY;
+    model.traverse((child) => {
+      if (child.isMesh) child.castShadow = true;
+    });
     scene.add(vessel);
 
     const plumes = [];
@@ -140,6 +153,54 @@ export default function FlightScene({
     chute.position.set(0, height + 2.5, 0);
     chute.visible = false;
     vessel.add(chute);
+
+    /* ------------------------------- separated stages (debris) --------------- */
+    const debrisGroup = new THREE.Group();
+    scene.add(debrisGroup);
+    const debrisPool = new Map();
+    const debrisGeometry = new THREE.CylinderGeometry(0.6, 0.5, 1.8, 12);
+    const syncDebris = (s, now) => {
+      const pieces = Array.isArray(s.debris) ? s.debris : [];
+      const live = new Set();
+      pieces.forEach((piece) => {
+        live.add(piece.id);
+        let entry = debrisPool.get(piece.id);
+        if (!entry) {
+          const mesh = new THREE.Mesh(
+            debrisGeometry,
+            new THREE.MeshStandardMaterial({
+              color: '#c3cbd4',
+              metalness: 0.6,
+              roughness: 0.42,
+              transparent: true,
+              opacity: 1,
+            }),
+          );
+          mesh.castShadow = true;
+          debrisGroup.add(mesh);
+          entry = { mesh, born: now };
+          debrisPool.set(piece.id, entry);
+        }
+        // Detached boosters stay where they separated and tumble under gravity.
+        entry.mesh.visible = (piece.opacity ?? 1) > 0.02;
+        entry.mesh.material.opacity = piece.opacity ?? 1;
+        entry.mesh.position.set(
+          (piece.downrange || 0) - (s.downrange || 0),
+          (piece.altitude || 0) - (s.altitude || 0),
+          piece.radial || 0,
+        );
+        const age = (now - entry.born) / 1000;
+        entry.mesh.rotation.set(age * 0.85, age * 0.55, age * 1.25);
+        const size = Math.max(0.35, Math.min(1.5, Math.sqrt(piece.mass || 1) * 0.5));
+        entry.mesh.scale.setScalar(size);
+      });
+      debrisPool.forEach((entry, id) => {
+        if (live.has(id)) return;
+        debrisGroup.remove(entry.mesh);
+        entry.mesh.material.dispose();
+        debrisPool.delete(id);
+      });
+    };
 
     /* ---------------------------------------- Firefly / Deadly Reentry plasma */
     const plasmaGroup = new THREE.Group();
@@ -306,6 +367,7 @@ export default function FlightScene({
       }
 
       orbit.target.y = height * 0.5 + altitude * 0;
+      syncDebris(s, now);
       if (walker) {
         // the Kerbal rides the ground as the vessel climbs away
         walker.state.groundHeight = -altitude;

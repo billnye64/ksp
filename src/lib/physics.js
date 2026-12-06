@@ -142,6 +142,8 @@ export function advance(state, realDt, controls = {}) {
   return next;
 }
 
+const clampRate = (value, limit) => Math.max(-limit, Math.min(limit, value));
+
 function integrate(state, dt, controls) {
   if (state.status === 'prelaunch') {
     if ((controls.throttle ?? state.throttle) > 0.01) {
