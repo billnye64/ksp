@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createRenderer, disposeScene, resizeToDisplay } from '../lib/threeSetup.js';
-import { createAtmosphereMaterial, createCloudTexture, createKerbinTexture } from '../lib/kerbin.js';
+import { createAtmosphereMaterial, createCityLightsMaterial, createCityLightsTexture, createCloudTexture, createKerbinTexture } from '../lib/kerbin.js';
 
 /* ------------------------------------------------------------------ textures */
 
@@ -221,10 +221,11 @@ export default function OrbitalScene() {
 
     // Kerbin filling the right half of the frame: fractal-noise continents,
     // jagged coastlines, snow-capped ridges and ragged polar caps.
+    const kerbinTexture = createKerbinTexture();
     const kerbin = new THREE.Mesh(
       new THREE.SphereGeometry(13, 128, 80),
       new THREE.MeshStandardMaterial({
-        map: createKerbinTexture(),
+        map: kerbinTexture,
         roughness: 0.25,
         metalness: 0.1,
       }),
@@ -232,6 +233,14 @@ export default function OrbitalScene() {
     kerbin.position.set(13.2, -3.6, -10);
     kerbin.rotation.z = 0.28;
     scene.add(kerbin);
+
+    // EVE: city lights glowing on the night side of Kerbin.
+    const cityLights = new THREE.Mesh(
+      new THREE.SphereGeometry(13.004, 96, 64),
+      createCityLightsMaterial(createCityLightsTexture(kerbinTexture)),
+    );
+    cityLights.rotation.z = -0.28;
+    kerbin.add(cityLights);
 
     const clouds = new THREE.Mesh(
       new THREE.SphereGeometry(13 * 1.012, 96, 64),

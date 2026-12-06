@@ -175,6 +175,88 @@ export function createKerbinTexture() {
 }
 
 /** Wispy fractal cloud alpha, transparent between the swirling fronts. */
+export function createCityLightsTexture(baseTexture) {
+  const W = 1024;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const src = baseTexture?.image;
+  if (src && ctx) {
+    // Sample the day texture so lights only appear on continents, never oceans.
+    const probe = document.createElement('canvas');
+    probe.width = W;
+    probe.height = H;
+    const pctx = probe.getContext('2d');
+    pctx.drawImage(src, 0, 0, W, H);
+    const data = pctx.getImageData(0, 0, W, H).data;
+    for (let y = 0; y < H; y += 2) {
+      const lat = Math.abs(y / H - 0.5) * 2;
+      if (lat > 0.84) continue; // no cities on the ice caps
+      for (let x = 0; x < W; x += 2) {
+        const i = (y * W + x) * 4;
+        const land = data[i + 1] >= data[i + 2] - 18;
+        if (!land) continue;
+        // Cluster population into coastal plains and river valleys.
+        const cluster =
+          Math.sin(x * 0.055) * Math.cos(y * 0.12) + Math.sin(x * 0.017 + y * 0.041) * 0.8;
+        if (cluster < 0.55 || Math.random() > 0.24) continue;
+        const size = 0.5 + Math.random() * 1.5;
+        ctx.fillStyle = `rgba(255,${190 + Math.floor(Math.random() * 55)},${130 + Math.floor(Math.random() * 70)},${(
+          0.5 + Math.random() * 0.5
+        ).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** EVE city-lights material: additive dots that only show on the night side. */
+export function createCityLightsMaterial(texture) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: texture },
+      uSun: { value: new THREE.Vector3(-0.62, 0.42, 0.66).normalize() },
+      uIntensity: { value: 1 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      void main() {
+        vUv = uv;
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      uniform vec3 uSun;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        float night = smoothstep(0.22, -0.28, dot(normalize(vNormal), normalize(uSun)));
+        float alpha = tex.a * night * uIntensity;
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(tex.rgb * (0.9 + night * 0.6), alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+}
+
 export function createCloudTexture() {
   const W = 1024;
   const H = 512;
