@@ -738,6 +738,32 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
         <div className="hg-selcard">
           <strong>{selectedDef.name}</strong>
           <span>{partStats(selectedDef) || selectedDef.category}</span>
+          <div className="hg-scale-row">
+            <span>TWEAKSCALE</span>
+            {[0.625, 1, 1.5, 2].map((value) => {
+              const current = craft.parts.find((part) => part.uid === selectedUid)?.scale || 1;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  className={current === value ? 'active' : ''}
+                  onClick={() =>
+                    mutate(
+                      {
+                        ...craft,
+                        parts: craft.parts.map((part) =>
+                          part.uid === selectedUid ? { ...part, scale: value } : part,
+                        ),
+                      },
+                      `TweakScale ${value}× on ${selectedDef.short}.`,
+                    )
+                  }
+                >
+                  {value}×
+                </button>
+              );
+            })}
+          </div>
           <div className="hg-selcard-btns">
             <button type="button" onClick={() => mutate(removePart(craft, selectedUid), 'Part removed.')}>REMOVE</button>
             <button type="button" onClick={() => setSelectedUid(null)}>CLOSE</button>
