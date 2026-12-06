@@ -770,3 +770,101 @@
 
 .th-row { display: flex; align-items: center; justify-content: space-between; color: #8b9bad; gap: 6px; }
 .th-char { height: 3px; max-width: 45%; background: #4a2c22; border-radius: 2px; }
+
+/* DPAI docking reticle */
+.dpai-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 43;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.dpai-reticle svg { width: 132px; height: 132px; fill: none; stroke: rgba(143, 212, 255, 0.55); stroke-width: 1.4; }
+.dpai-reticle svg .dpai-cross { stroke: #3ddc84; stroke-width: 1.8; }
+
+.dpai-meta {
+  display: flex;
+  gap: 8px;
+  padding: 4px 8px;
+  font: 700 9px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  color: #cfe3ff;
+  background: rgba(15, 20, 26, 0.88);
+  border: 1px solid #30363d;
+  border-radius: 4px;
+}
+
+.dpai-meta strong { color: #3ddc84; }
+
+/* FreeIVA cabin overlay */
+.iva-frame { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+
+.iva-frame .iva-window {
+  position: absolute;
+  inset: 12% 18% 26%;
+  border: 10px solid rgba(12, 16, 21, 0.92);
+  border-radius: 42px;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(60, 72, 86, 0.7);
+}
+
+.iva-meta {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: 700 9px/1.4 ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  color: #8fd4ff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.iva-meta span { color: #9aa8b6; }
+
+.iva-dash {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 4%;
+  height: 16%;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(22, 28, 36, 0.96), rgba(10, 13, 17, 0.98));
+  border: 1px solid #30363d;
+  border-radius: 10px;
+}
+
+.iva-dash i { flex: 1; border-radius: 4px; background: rgba(61, 220, 132, 0.12); border: 1px solid rgba(61, 220, 132, 0.35); }
+
+/* Map mod toggles */
+.map-mod-toggles {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+}
+
+.map-mod-btn {
+  padding: 6px 10px;
+  font: 700 9px/1 ui-monospace, monospace;
+  letter-spacing: 0.09em;
+  color: #8b9bad;
+  background: rgba(15, 20, 26, 0.9);
+  border: 1px solid #30363d;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.map-mod-btn.active { color: #07130c; background: #3ddc84; border-color: #3ddc84; }
