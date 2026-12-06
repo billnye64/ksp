@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import FlightScene from './FlightScene.jsx';
 import MapView from './MapView.jsx';
+import MechJebPanel from './MechJebPanel.jsx';
+import * as chatterer from '../lib/chatterer.js';
+import * as partData from '../data/parts.js';
+import { isModEnabled, reentryDifficulty } from '../lib/mods.js';
+import { createMechjeb, mechjebStep } from '../lib/mechjeb.js';
+import { createThermal, stepThermal } from '../lib/reentry.js';
 import {
   WARP_STEPS,
   advance,
@@ -29,6 +35,42 @@ const format = (value, digits = 0) =>
 const altitudeLabel = (metres) =>
   metres >= 1000 ? `${(metres / 1000).toFixed(metres >= 10000 ? 0 : 2)} km` : `${format(metres)} m`;
 
+/** Kerbin exponential atmosphere, used by the Deadly Reentry thermal model. */
+const densityAt = (altitude) => (altitude > 70000 ? 0 : 1.225 * Math.exp(-Math.max(0, altitude) / 5600));
+
+const getPart = (id) =>
+  partData.PART_MAP?.[id] || partData.PARTS?.find((entry) => entry.id === id) || null;
+
+function ThermalHud({ thermal }) {
+  const ablator = thermal.ablatorMax > 0 ? Math.round((thermal.ablator / thermal.ablatorMax) * 100) : null;
+  const heat = Math.min(100, Math.round((thermal.skinTemp / Math.max(1, thermal.maxTemp)) * 100));
+  return (
+    <div className="thermal-hud" aria-label="Deadly Reentry thermal telemetry">
+      <div className="th-head">
+        <span>DEADLY REENTRY</span>
+        <strong>{Math.round(thermal.skinTemp)} K</strong>
+      </div>
+      <div className="th-bar">
+        <span style={{ width: `${heat}%` }} className={heat > 85 ? 'hot' : ''} />
+      </div>
+      <div className="th-row">
+        <span>LIMIT {thermal.maxTemp} K</span>
+        <span>{thermal.hasHeatShield ? 'SHIELD' : 'NO SHIELD'}</span>
+      </div>
+      {ablator !== null && (
+        <div className="th-row">
+          <span>ABLATOR {ablator}%</span>
+          <span className="th-char" style={{ width: `${Math.max(4, 100 - ablator)}%` }} />
+        </div>
+      )}
+      <div className="th-row">
+        <span>PLASMA {Math.round(thermal.plasma * 100)}%</span>
+        <span>PEAK {thermal.peakG.toFixed(1)} G</span>
+      </div>
+    </div>
+  );
+}
+
 import FlightCockpit from './FlightCockpit.jsx';
 
 export default function Flight({ craft, onComplete, onSaveRecording, navigate }) {
@@ -42,6 +84,26 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   const [targetId, setTargetId] = useState('mun');
   const [summary, setSummary] = useState(null);
   const [savedRecording, setSavedRecording] = useState(false);
+  const [iva, setIva] = useState(false);
+  const modsOn = useMemo(
+    () => ({
+      mechjeb: isModEnabled('mechjeb'),
+      reentry: isModEnabled('reentry'),
+      chatterer: isModEnabled('chatterer'),
+      freeiva: isModEnabled('freeiva'),
+      dpai: isModEnabled('dpai'),
+      trajectories: isModEnabled('trajectories'),
+    }),
+    [],
+  );
+  const [mj, setMj] = useState(() => createMechjeb());
+  const mjRef = useRef(mj);
+  useEffect(() => {
+    mjRef.current = mj;
+  }, [mj]);
+  const thermalRef = useRef(createThermal(craft?.parts, getPart));
+  const [thermal, setThermal] = useState(thermalRef.current);
+  const chatterRef = useRef(false);
   const reportedRef = useRef(false);
   const samplesRef = useRef([]);
   const lastSampleRef = useRef(0);
@@ -90,8 +152,50 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         controlsNow.pitch = Math.min(controlsNow.pitch, target);
       }
 
-      const next = advance(current, realDt, controlsNow);
+      let base = current;
+      if (modsOn.mechjeb && mjRef.current.open) {
+        const out = mechjebStep(base, mjRef.current, realDt);
+        if (out) {
+          if (out.stage) {
+            base = nextStage(base);
+            stateRef.current = base;
+          }
+          if (Number.isFinite(out.throttle)) controlsNow.throttle = out.throttle;
+          if (Number.isFinite(out.pitch)) {
+            controlsNow.pitch = Math.max(0, Math.min(180, out.pitch));
+            controlsNow.autoPitch = false;
+          }
+          if (out.chute) controlsNow.chute = true;
+          if (Number.isFinite(out.burned)) mjRef.current.maneuver.burned = out.burned;
+          mjRef.current.status = out.status;
+        }
+      }
+
+      const next = advance(base, realDt, controlsNow);
       stateRef.current = next;
+
+      if (modsOn.reentry) {
+        const updated = stepThermal(
+          thermalRef.current,
+          {
+            altitude: next.altitude,
+            speed: next.speed,
+            density: densityAt(next.altitude),
+            gForce: Number.isFinite(next.gForce) ? next.gForce : 1,
+          },
+          realDt,
+          reentryDifficulty(),
+        );
+        thermalRef.current = updated;
+        if (updated.destroyed && next.status === 'flying') {
+          const lost = { ...next, status: 'crashed' };
+          stateRef.current = lost;
+          setState(lost);
+          setThermal(updated);
+          finish(lost);
+          return;
+        }
+      }
 
       if (next.t - lastSampleRef.current > 0.4) {
         lastSampleRef.current = next.t;
@@ -115,6 +219,11 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
       if (hudClock > 0.07) {
         hudClock = 0;
         setState(next);
+        if (modsOn.reentry) setThermal(thermalRef.current);
+        if (modsOn.chatterer && !chatterRef.current && next.status === 'flying' && next.altitude > 40) {
+          chatterRef.current = true;
+          chatterer.playChatter?.('launch');
+        }
       }
 
       if (next.status === 'landed' || next.status === 'crashed') {
@@ -134,7 +243,8 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
   const handleStage = useCallback(() => {
     stateRef.current = nextStage(stateRef.current);
     setState(stateRef.current);
-  }, []);
+    if (modsOn.chatterer) chatterer.playChatter?.('staging');
+  }, [modsOn.chatterer]);
 
   const handleThrottle = (value) => {
     controls.current.throttle = value;
@@ -170,6 +280,10 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         handleChute();
       } else if (event.key === 't' || event.key === 'T') {
         setWarp((prev) => WARP_STEPS[(WARP_STEPS.indexOf(prev) + 1) % WARP_STEPS.length]);
+      } else if (event.key === 'j' || event.key === 'J') {
+        if (modsOn.mechjeb) setMj((prev) => ({ ...prev, open: !prev.open }));
+      } else if (event.key === 'v' || event.key === 'V') {
+        setIva((prev) => !prev);
       } else if (event.key === 'm' || event.key === 'M') {
         // the simulation keeps running; only the camera view changes
         setMapOpen((prev) => !prev);
@@ -220,10 +334,11 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         <FlightScene
           craft={craft}
           state={state}
-          view={view}
+          view={iva ? 'iva' : view}
           eva={eva}
           crewName={craft?.crew?.[0]}
           onExitEva={() => setEva(false)}
+          thermal={modsOn.reentry ? thermal : null}
         />
 
         <FlightCockpit
@@ -250,6 +365,47 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
           onEndMission={() => finish(stateRef.current)}
           navigate={navigate}
         />
+
+        <div className="mod-hud-cluster">
+          {modsOn.mechjeb && (
+            <button
+              type="button"
+              className={`mod-hud-btn${mj.open ? ' active' : ''}`}
+              onClick={() => setMj((prev) => ({ ...prev, open: !prev.open }))}
+            >
+              MECHJEB <span>{mj.status || 'IDLE'}</span>
+            </button>
+          )}
+          {modsOn.freeiva && (
+            <button
+              type="button"
+              className={`mod-hud-btn${iva ? ' active' : ''}`}
+              onClick={() => setIva((prev) => !prev)}
+            >
+              IVA <span>{iva ? 'CABIN' : 'EXTERNAL'}</span>
+            </button>
+          )}
+          {modsOn.chatterer && (
+            <button
+              type="button"
+              className="mod-hud-btn"
+              onClick={() => chatterer.playChatter?.('staging')}
+            >
+              CHATTERER <span>TEST</span>
+            </button>
+          )}
+        </div>
+
+        {modsOn.mechjeb && mj.open && (
+          <MechJebPanel
+            mj={mj}
+            setMj={setMj}
+            telemetry={telemetryNow}
+            onClose={() => setMj((prev) => ({ ...prev, open: false }))}
+          />
+        )}
+
+        {modsOn.reentry && thermal.active && <ThermalHud thermal={thermal} />}
       </div>
 
       {summary && (
