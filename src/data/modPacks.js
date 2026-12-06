@@ -161,6 +161,7 @@ export const MOD_PACKS = [
   },
   {
     id: 'trajectories',
+    defaultOn: true,
     name: 'Trajectories',
     version: '2.4.2',
     author: 'firov',
@@ -174,6 +175,7 @@ export const MOD_PACKS = [
   },
   {
     id: 'dpai',
+    defaultOn: true,
     name: 'Docking Port Alignment Indicator',
     version: '6.9.6',
     author: 'navyguy21 / mihara',
@@ -187,6 +189,7 @@ export const MOD_PACKS = [
   },
   {
     id: 'scansat',
+    defaultOn: true,
     name: 'SCANsat',
     version: '20.4',
     author: 'DMagic / technogeeky',
@@ -200,6 +203,7 @@ export const MOD_PACKS = [
   },
   {
     id: 'freeiva',
+    defaultOn: true,
     name: 'FreeIVA',
     version: '0.11.5',
     author: 'JonnyOThan',
