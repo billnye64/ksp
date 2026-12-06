@@ -25,18 +25,22 @@ for (const body of BODIES) {
 
 for (const body of BODIES) {
   if (body.id === 'kerbin' || body.id === 'kerbol') continue;
-  const transfer = transferToBody(body.id);
+  const transfer = transferToBody({ altitude: 100000, angle: 0, apoapsis: 100000 }, body);
   if (!transfer) {
     problems.push(`no transfer for ${body.id}`);
     continue;
   }
-  if (!Number.isFinite(transfer.phaseAngle)) problems.push(`non-finite phase angle for ${body.id}`);
+  if (!Number.isFinite(transfer.phaseRequired)) problems.push(`non-finite phase angle for ${body.id}`);
   if (!Number.isFinite(transfer.deltaV) || transfer.deltaV <= 0) problems.push(`bad delta-v for ${body.id}`);
+  if (!Number.isFinite(transfer.tof) || transfer.tof <= 0) problems.push(`bad time of flight for ${body.id}`);
+  if (typeof transfer.aligned !== 'boolean') problems.push(`missing alignment flag for ${body.id}`);
 }
 
-const duna = transferToBody('duna');
-const mun = transferToBody('mun');
+const byId = (id) => BODIES.find((body) => body.id === id);
+const duna = transferToBody({ altitude: 100000, angle: 0, apoapsis: 100000 }, byId('duna'));
+const mun = transferToBody({ altitude: 100000, angle: 0, apoapsis: 100000 }, byId('mun'));
 if (duna && mun && !(duna.deltaV > mun.deltaV)) problems.push('Duna transfer should cost more delta-v than the Mun');
+if (mun && !mun.local) problems.push('Mun transfer should be Kerbin-local');
 
 if (problems.length) {
   console.error(`solar system check failed:\n- ${problems.join('\n- ')}`);
