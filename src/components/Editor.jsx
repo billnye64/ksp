@@ -31,6 +31,8 @@ import {
 import { PARTS, getPart, partsForCategory } from '../data/parts.js';
 import { unlockedParts } from '../data/tech.js';
 import { DEFAULT_FLAG } from '../lib/storage.js';
+import { STOCK_CRAFTS, stockCraftCopy } from '../data/stockCrafts.js';
+import { raceProfileOf } from '../data/motorsport.js';
 import '../hangar.css';
 
 const TABS = [
@@ -41,6 +43,7 @@ const TABS = [
   { id: 'aero', label: 'AERO', cats: ['aero', 'wings', 'intakes', 'parachutes'] },
   { id: 'ground', label: 'GROUND', cats: ['utility'] },
   { id: 'rovers', label: 'ROVERS', cats: ['rovers', 'gear'] },
+  { id: 'race', label: 'RACE', cats: ['motorsport'] },
   { id: 'sci', label: 'SCI', cats: ['science'] },
 ];
 
@@ -96,6 +99,7 @@ function PartGlyph({ tab }) {
   if (tab === 'aero') return <svg {...common}><path d="M3 12h18M12 6l4 6-4 6-4-6 4-6Z" /></svg>;
   if (tab === 'ground') return <svg {...common}><path d="M4 18h16M6 18V9h5v9M13 18v-5h5v5" /></svg>;
   if (tab === 'rovers') return <svg {...common}><circle cx="7" cy="16" r="3" /><circle cx="17" cy="16" r="3" /><path d="M7 16h10M9 13V9h6v4" /></svg>;
+  if (tab === 'race') return <svg {...common}><path d="M3 16h18" /><path d="M6 16V12h5l2-3h4v7" /><circle cx="7.5" cy="18" r="2" /><circle cx="17" cy="18" r="2" /><path d="M4 9h5" /></svg>;
   return <svg {...common}><path d="M5 18V8l7-4 7 4v10" /><circle cx="12" cy="12" r="2.4" /></svg>;
 }
 
@@ -380,6 +384,12 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
     const saved = onSave(craft);
     setCraft(saved);
     setDirty(false);
+    const car = raceProfileOf(craft.parts);
+    if (car) {
+      setMessage(`Rolling “${saved.name}” onto the Race Circuit grid…`);
+      onLaunch(saved, 'circuit');
+      return;
+    }
     setMessage(mode === 'vab' ? 'Rolling out to the Launchpad…' : 'Towing to the Runway…');
     onLaunch(saved, mode === 'sph' ? 'runway' : 'launchpad');
   };
@@ -515,12 +525,15 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
           <button type="button" className="hg-btn" onClick={handleClear}><Trash2 size={12} /> CLEAR</button>
           <button type="button" className="hg-btn" onClick={handleSave}><Save size={12} /> SAVE</button>
           <button type="button" className="hg-btn" onClick={() => setLoadOpen(true)}><Upload size={12} /> LOAD</button>
+          <button type="button" className="hg-btn" onClick={() => navigate?.('/windtunnel')}>WIND TUNNEL</button>
           <button type="button" className={`hg-btn hg-walk ${walking ? 'is-on' : ''}`} onClick={handleWalk}>
             WALK AS KERBAL
           </button>
           <button type="button" className="hg-launch" onClick={handleLaunch}>
             <Rocket size={15} /> LAUNCH
-            <span className="hg-launch-sub">{mode === 'vab' ? 'TO PAD' : 'TO RUNWAY'}</span>
+            <span className="hg-launch-sub">
+              {raceProfileOf(craft.parts) ? 'TO CIRCUIT' : mode === 'vab' ? 'TO PAD' : 'TO RUNWAY'}
+            </span>
           </button>
         </div>
       </header>
@@ -765,7 +778,28 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
               <button type="button" onClick={() => setLoadOpen(false)}><X size={14} /></button>
             </div>
             <div className="hg-modal-list">
-              {crafts.filter((entry) => entry.type === craft.type).length === 0 && <p className="hg-empty">No saved {craft.type === 'plane' ? 'spaceplanes' : 'rockets'} yet.</p>}
+              <p className="hg-modal-section">STOCK CRAFTS</p>
+              {STOCK_CRAFTS.map((preset) => (
+                <div key={preset.id} className="hg-modal-row">
+                  <button
+                    type="button"
+                    className="hg-modal-load hg-stock"
+                    onClick={() => {
+                      const loaded = stockCraftCopy(preset);
+                      setCraft(loaded);
+                      setSelectedUid(null);
+                      setDirty(true);
+                      setLoadOpen(false);
+                      setMessage(`Loaded stock craft “${preset.name}” — ${preset.launchSite === 'circuit' ? 'launches to the Race Circuit' : preset.launchSite === 'grounds' ? 'drives on the KSC grounds' : 'launches from the Runway'}.`);
+                    }}
+                  >
+                    <strong>{preset.name}</strong>
+                    <small>{preset.role} · {preset.stats.parts} parts · {preset.spec}</small>
+                  </button>
+                </div>
+              ))}
+              <p className="hg-modal-section">SAVED {craft.type === 'plane' ? 'SPACEPLANES' : craft.type === 'car' ? 'RACE CARS' : 'ROCKETS'}</p>
+              {crafts.filter((entry) => entry.type === craft.type).length === 0 && <p className="hg-empty">No saved {craft.type === 'plane' ? 'spaceplanes' : craft.type === 'car' ? 'race cars' : 'rockets'} yet.</p>}
               {crafts
                 .filter((entry) => entry.type === craft.type)
                 .map((entry) => (
