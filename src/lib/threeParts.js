@@ -95,6 +95,22 @@ function rocketGeometry(def, group) {
       });
       window.position.set(0, h * 0.08, r * 0.86);
       group.add(window);
+      // Second porthole, docking collar and RCS pod so the pod is not a plain cone.
+      const window2 = mesh(new THREE.SphereGeometry(r * 0.2, 12, 8), COLORS.dark, {
+        metalness: 0.1,
+        roughness: 0.25,
+        emissive: '#4a90a4',
+        emissiveIntensity: 0.35,
+      });
+      window2.position.set(r * 0.58, h * 0.2, r * 0.62);
+      group.add(window2);
+      const collar = mesh(new THREE.CylinderGeometry(r * 0.34, r * 0.34, h * 0.09, 16), COLORS.dark, {
+        metalness: 0.6,
+        roughness: 0.4,
+      });
+      collar.position.y = h * 0.47;
+      group.add(collar);
+      group.add(ring(r * 1.01, 0.05, COLORS.dark, -h * 0.42));
       break;
     }
     case 'engine': {
@@ -124,6 +140,16 @@ function rocketGeometry(def, group) {
       group.add(nozzle);
       group.add(ring(r * 1.02, 0.05, COLORS.dark, h * 0.28));
       group.add(ring(r * 1.02, 0.05, COLORS.dark, -h * 0.3));
+      // Black hazard bands and a flared skirt, like the S1 SRB-KD25k Kickback.
+      group.add(ring(r * 1.025, 0.07, COLORS.dark, h * 0.08));
+      group.add(ring(r * 1.025, 0.07, COLORS.dark, -h * 0.1));
+      const skirt = mesh(
+        new THREE.CylinderGeometry(r * 0.78, r * 0.98, h * 0.08, 18, 1, true),
+        COLORS.nozzle,
+        { metalness: 0.7, roughness: 0.4, side: THREE.DoubleSide },
+      );
+      skirt.position.y = -h * 0.5;
+      group.add(skirt);
       break;
     }
     case 'decoupler':
@@ -173,8 +199,23 @@ function rocketGeometry(def, group) {
       group.add(mesh(new THREE.BoxGeometry(r, h, r), COLORS.strut, { metalness: 0.6 }));
       break;
     case 'science': {
-      const body = mesh(new THREE.SphereGeometry(r * 0.9, 12, 10), COLORS.science, { roughness: 0.5 });
+      const body = mesh(new THREE.SphereGeometry(r * 0.9, 16, 12), COLORS.science, {
+        roughness: 0.45,
+        metalness: 0.55,
+      });
       group.add(body);
+      // Stayputnik-style antenna cluster.
+      for (let i = 0; i < 4; i += 1) {
+        const angle = (i / 4) * Math.PI * 2;
+        const antenna = mesh(new THREE.CylinderGeometry(0.012, 0.012, r * 1.15, 6), COLORS.dark, {
+          metalness: 0.7,
+          roughness: 0.35,
+        });
+        antenna.position.set(Math.cos(angle) * r * 0.55, r * 0.55, Math.sin(angle) * r * 0.55);
+        antenna.rotation.z = Math.cos(angle) * 0.6;
+        antenna.rotation.x = -Math.sin(angle) * 0.6;
+        group.add(antenna);
+      }
       break;
     }
     case 'science-bay': {
@@ -189,9 +230,19 @@ function rocketGeometry(def, group) {
       break;
     }
     default: {
-      group.add(mesh(new THREE.CylinderGeometry(r, r, h, 20), COLORS.tank));
+      group.add(mesh(new THREE.CylinderGeometry(r, r, h, 24), COLORS.tank));
       group.add(ring(r * 1.015, 0.045, COLORS.dark, h * 0.46));
       group.add(ring(r * 1.015, 0.045, COLORS.dark, -h * 0.46));
+      // Ribbed skin, weld seams and an external fuel line instead of a bare cylinder.
+      for (let i = 1; i <= 3; i += 1) {
+        group.add(ring(r * 1.008, 0.022, COLORS.dark, h * (0.46 - i * 0.23)));
+      }
+      const fuelLine = mesh(new THREE.CylinderGeometry(r * 0.055, r * 0.055, h * 0.86, 8), COLORS.dark, {
+        metalness: 0.65,
+        roughness: 0.4,
+      });
+      fuelLine.position.set(r * 1.02, 0, 0);
+      group.add(fuelLine);
     }
   }
 }
