@@ -27,6 +27,7 @@ import Astronauts from './components/Astronauts.jsx';
 import MapScreen from './components/MapScreen.jsx';
 import Tutorial from './components/Tutorial.jsx';
 import Rover from './components/Rover.jsx';
+import ControlsOverlay from './components/ControlsOverlay.jsx';
 
 const TITLES = {
   '/': 'Main Menu',
@@ -63,6 +64,7 @@ export default function App() {
   const [agency, setAgency] = useState(() => loadAgencyState());
   const [launch, setLaunch] = useState(null);
   const [toast, setToast] = useState(null);
+  const [showControls, setShowControls] = useState(false);
 
   const path = route.split('?')[0];
   const profile = activeProfile(agency);
@@ -71,6 +73,20 @@ export default function App() {
   useEffect(() => {
     document.title = `${TITLES[path] || 'Space Center'} — KSP Simulator`;
   }, [path]);
+
+  // Global C key toggles the controls & keybinds sheet (ignoring text fields).
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'c' && event.key !== 'C') return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return;
+      event.preventDefault();
+      setShowControls((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -372,7 +388,14 @@ export default function App() {
 
   return (
     <div className={`app ${fullBleed ? 'app-full' : ''}`}>
-      {!fullBleed && <TopBar route={path} settings={settings} navigate={navigate} />}
+      {!fullBleed && (
+        <TopBar
+          route={path}
+          settings={settings}
+          navigate={navigate}
+          onControls={() => setShowControls(true)}
+        />
+      )}
       <main className={`app-main ${fullBleed ? 'app-main-full' : ''}`}>{screen}</main>
       {!fullBleed && (
         <footer className="app-footer">
@@ -382,6 +405,7 @@ export default function App() {
           </span>
         </footer>
       )}
+      <ControlsOverlay open={showControls} onClose={() => setShowControls(false)} />
       {toast && (
         <div className="toast" role="status">
           {toast}
