@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import KSCScene from './KSCScene.jsx';
 import { BUILDINGS, NAV_ITEMS } from '../data/buildings.js';
+import { openMods } from '../lib/mods.js';
 import { MISSIONS } from '../data/missions.js';
 import { STOCK_PLANES } from '../data/stockPlanes.js';
 
@@ -170,6 +171,14 @@ export default function SpaceCenter({
               onClick={() => navigate('/rover')}
             >
               DRIVE ROVER
+            </button>
+            <button
+              type="button"
+              className="ksc-nav-btn ksc-mods-btn"
+              onClick={openMods}
+              title="KSP Mod Manager"
+            >
+              MODS
             </button>
             <button
               type="button"

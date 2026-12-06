@@ -14,6 +14,7 @@ import {
 import MainMenu from './components/MainMenu.jsx';
 import TopBar from './components/TopBar.jsx';
 import SpaceCenter from './components/SpaceCenter.jsx';
+import ModManager from './components/ModManager.jsx';
 import Editor from './components/Editor.jsx';
 import Flight from './components/Flight.jsx';
 import Tracking from './components/Tracking.jsx';
@@ -418,6 +419,7 @@ export default function App() {
           </span>
         </footer>
       )}
+      <ModManager />
       <ControlsOverlay open={showControls} onClose={() => setShowControls(false)} />
       {toast && (
         <div className="toast" role="status">

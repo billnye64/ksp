@@ -17,6 +17,40 @@ import { OPM_BODIES, OPM_REPLACES } from '../data/opm.js';
 import { rebuildBodies } from './solarSystem.js';
 import { setChattererOptions } from './chatterer.js';
 
+/* Mod Manager panel visibility — lets any screen open the manager without
+   threading a prop through every component. */
+let panelOpen = false;
+const panelListeners = new Set();
+
+function notifyPanel() {
+  for (const listener of panelListeners) listener(panelOpen);
+}
+
+export function openMods() {
+  panelOpen = true;
+  notifyPanel();
+}
+
+export function closeMods() {
+  panelOpen = false;
+  notifyPanel();
+}
+
+export function toggleMods() {
+  panelOpen = !panelOpen;
+  notifyPanel();
+}
+
+export function useModsPanelOpen() {
+  const [open, setOpen] = useState(panelOpen);
+  useEffect(() => {
+    panelListeners.add(setOpen);
+    setOpen(panelOpen);
+    return () => panelListeners.delete(setOpen);
+  }, []);
+  return open;
+}
+
 const STORAGE_KEY = 'ksc.v1.mods';
 
 export const REENTRY_DIFFICULTY = [

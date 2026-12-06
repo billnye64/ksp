@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { createHangarScene } from '../lib/hangarScene.js';
+import { openMods } from '../lib/mods.js';
 import {
   G0,
   addRadialPart,
@@ -558,6 +559,9 @@ export default function Editor({ type = 'rocket', crafts = [], settings = {}, on
         <div className="hg-left-head">
           <button type="button" className="hg-back" onClick={() => navigate('/ksc')}>
             <ArrowLeft size={14} /> KSC
+          </button>
+          <button type="button" className="hg-back hg-mods" onClick={openMods} title="KSP Mod Manager">
+            <Layers size={13} /> MODS
           </button>
           <input
             className="hg-name"
