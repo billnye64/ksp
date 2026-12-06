@@ -58,6 +58,14 @@ export default function WindTunnel({ craft, onExit }) {
   const telemetry = aeroTelemetry({ speedKmh: speed, frontWing, rearWing, isCar });
 
   useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onExit?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onExit]);
+
+  useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return undefined;
 
@@ -236,12 +244,11 @@ export default function WindTunnel({ craft, onExit }) {
       add(new THREE.BoxGeometry(0.86, 0.3, 0.7), glass, [0, 1.1, 0.3]);
       add(new THREE.CylinderGeometry(0.24, 0.34, 0.8, 16), bodyMat, [0, 0.6, 2.5], [Math.PI / 2, 0, 0]);
       add(new THREE.BoxGeometry(1.15, 0.16, 0.5), darkMat, [0, 0.86, -1.4]);
-      add(new THREE.BoxGeometry(1.9, 0.1, 0.55), wingMat, [0, 1.42, -2.05]);
+      const rearWingMesh = add(new THREE.BoxGeometry(1.9, 0.1, 0.55), wingMat, [0, 1.42, -2.05]);
       add(new THREE.BoxGeometry(0.12, 0.42, 0.24), wingMat, [0.55, 1.2, -2.05]);
       add(new THREE.BoxGeometry(0.12, 0.42, 0.24), wingMat, [-0.55, 1.2, -2.05]);
       add(new THREE.BoxGeometry(0.5, 0.14, 1.0), darkMat, [0, 0.5, -2.3]);
       const frontWingMesh = add(new THREE.BoxGeometry(2.15, 0.09, 0.62), wingMat, [0, 0.3, 2.5]);
-      const rearWingMesh = vehicle.children[vehicle.children.length - 4];
       wingsRef.current = { front: frontWingMesh, rear: rearWingMesh };
       [[0.9, 1.4], [-0.9, 1.4], [0.95, -1.6], [-0.95, -1.6]].forEach(([x, z]) => {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.4, 20), darkMat);
