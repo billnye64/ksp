@@ -57,6 +57,12 @@ export function createFlight(craft, options = {}) {
     stageIndex: 0,
     throttle: craft.type === 'plane' ? 0 : 1,
     pitch: craft.type === 'plane' ? 0 : 90,
+    yaw: 0,
+    roll: 0,
+    // RUNWAY 09: nose east down the runway, exhaust toward the 09 threshold.
+    runwayHeading: craft.type === 'plane' ? Math.PI : 0,
+    wingArea: stats.wingArea || (craft.type === 'plane' ? 6 : 0),
+    clampReleased: craft.type !== 'plane',
     t: 0,
     altitude: startAltitude,
     downrange: 0,
@@ -81,7 +87,38 @@ export function createFlight(craft, options = {}) {
     runway: craft.type === 'plane',
     debris: [],
     lastSeparation: null,
+    ...planeFuelDefaults(craft, stats),
   };
+}
+
+/**
+ * Spaceplane fuselages report Liquid Fuel through their tank resources; when a
+ * saved SPH craft carries jets but no measurable fuel volume, give the fuselage
+ * its internal load so PROPELLANT, TWR and burn time are not zero.
+ */
+function planeFuelDefaults(craft, stats) {
+  if (craft.type !== 'plane') return {};
+  const built = stats.stages.map((stage) => ({ ...stage, fuelRemaining: stage.fuel }));
+  const total = built.reduce((sum, stage) => sum + stage.fuel, 0);
+  if (total > 0.01 || built.length === 0) return {};
+  const litres = Math.max(160, Math.round((stats.dryMass || 2) * 170));
+  const fuelTonnes = (litres * 0.8) / 1000;
+  const fuelled = built.map((stage, index) =>
+    index === 0 ? { ...stage, fuel: fuelTonnes, fuelRemaining: fuelTonnes } : stage,
+  );
+  return { stages: fuelled, mass: stats.mass + fuelTonnes };
+}
+
+/**
+ * Wing lift: ½ ρ v² S Cl, with the lift coefficient growing with angle of attack
+ * so a spaceplane rotates off the runway at roughly 65 m/s.
+ */
+export function wingLift(state, rho) {
+  const aoa = Math.max(-6, Math.min(26, (state.pitch ?? 0) - 1));
+  const cl = Math.max(0, Math.min(1.45, 0.16 + 0.16 * aoa));
+  const area = Math.max(8, (state.wingArea || 6) * 4);
+  const lift = 0.5 * rho * state.horizontalSpeed * state.horizontalSpeed * area * cl;
+  return { lift, cl, area };
 }
 
 /** Advance the simulation. `controls` = { throttle, pitch, chute, warp }. */
@@ -110,7 +147,14 @@ function integrate(state, dt, controls) {
     if ((controls.throttle ?? state.throttle) > 0.01) {
       state.status = 'flying';
       state.throttle = controls.throttle ?? state.throttle;
-      log(state, 'Ignition. Liftoff!', 'ok');
+      state.clampReleased = true;
+      log(
+        state,
+        state.type === 'plane'
+          ? 'Runway clamp released — throttle up and roll.'
+          : 'Ignition. Liftoff!',
+        'ok',
+      );
     } else {
       return;
     }
@@ -118,7 +162,22 @@ function integrate(state, dt, controls) {
 
   state.t += dt;
   if (controls.throttle !== undefined) state.throttle = controls.throttle;
-  if (controls.pitch !== undefined) state.pitch = Math.max(0, Math.min(90, controls.pitch));
+  if (controls.pitch !== undefined) {
+    state.pitch = Math.max(state.type === 'plane' ? -15 : 0, Math.min(90, controls.pitch));
+  }
+  // Manual steering: A/D yaw the heading, Q/E roll about the thrust axis.
+  if (Number.isFinite(controls.yaw) && controls.yaw !== 0) {
+    state.yaw = (((state.yaw || 0) + controls.yaw * 26 * dt + 540) % 360) - 180;
+  }
+  if (Number.isFinite(controls.roll) && controls.roll !== 0) {
+    state.roll = Math.max(-70, Math.min(70, (state.roll || 0) + controls.roll * 55 * dt));
+  } else {
+    state.roll = (state.roll || 0) * Math.max(0, 1 - dt * 1.4);
+  }
+  if (state.type === 'plane' && Math.abs(state.roll || 0) > 1) {
+    // Banked wings curve the flight path.
+    state.yaw = (((state.yaw || 0) + state.roll * 0.06 * dt + 540) % 360) - 180;
+  }
 
   if (controls.chute && !state.chuteDeployed) {
     state.chuteDeployed = true;
@@ -169,8 +228,9 @@ function integrate(state, dt, controls) {
   let horizontalAccel = accel * Math.cos(pitchRad);
 
   if (state.type === 'plane' && rho > 0) {
-    const liftAccel = (0.5 * rho * state.horizontalSpeed * state.horizontalSpeed * 1.2) / massKg;
-    verticalAccel += liftAccel;
+    const { lift, cl } = wingLift(state, rho);
+    verticalAccel += lift / massKg;
+    horizontalAccel -= (lift * cl * 0.12) / massKg;
   }
 
   verticalAccel -= dragAccel * dirV;
@@ -179,14 +239,19 @@ function integrate(state, dt, controls) {
   const onGround = state.altitude <= 0.05;
   if (onGround && state.status === 'flying') {
     if (state.type === 'plane') {
-      if (state.horizontalSpeed > 68 && state.pitch > 4) {
-        state.verticalSpeed = Math.max(state.verticalSpeed, 4);
+      const { lift } = wingLift(state, rho);
+      const weight = massKg * gravity;
+      const rotating =
+        state.horizontalSpeed > 45 && state.pitch > 2 && lift > weight * 0.9;
+      if (rotating) {
+        // Wing lift has beaten weight: rotate and climb away from the runway.
+        state.verticalSpeed = Math.max(state.verticalSpeed, 1.6);
       } else {
-        state.verticalSpeed = 0;
+        state.verticalSpeed = Math.max(0, state.verticalSpeed);
         verticalAccel = Math.max(0, verticalAccel);
       }
-      const friction = 0.5 + state.horizontalSpeed * 0.003;
-      state.horizontalSpeed = Math.max(0, state.horizontalSpeed - friction * dt);
+      const rollingFriction = 0.22 + state.horizontalSpeed * 0.0025;
+      state.horizontalSpeed = Math.max(0, state.horizontalSpeed - rollingFriction * dt);
     }
   }
 
@@ -290,9 +355,27 @@ export function nextStage(state) {
   next.lastSeparation = { ...piece };
 
   next.dryRemaining = Math.max(0, next.dryRemaining - stage.dry);
-  next.mass = Math.max(0.001, next.mass - stage.dry);
+  // Jettisoned boosters take their dry mass and remaining fuel with them.
+  const jettisonedFuel = Math.max(0, stage.fuelRemaining || 0);
+  stage.fuelRemaining = 0;
+  next.mass = Math.max(0.001, next.mass - stage.dry - jettisonedFuel);
   next.stageIndex = Math.min(state.stageIndex + 1, state.stages.length - 1);
-  log(next, `Stage ${state.stageIndex + 1} separated cleanly.`, 'info');
+  const active = next.stages[next.stageIndex];
+  next.ignitedStage = next.stageIndex;
+  next.lastSeparation = {
+    ...piece,
+    jettisonedFuel,
+    jettisonedMass: stage.dry + jettisonedFuel,
+    nextStageIndex: next.stageIndex,
+    nextEngines: active ? active.engineCount : 0,
+    twr: active && next.mass > 0 ? active.thrust / (next.mass * G0) : 0,
+    deltaV: active ? active.deltaV : 0,
+  };
+  log(
+    next,
+    `Stage ${state.stageIndex + 1} separated cleanly — ${active ? active.engineCount : 0} engine(s) ignited on stage ${next.stageIndex + 1}.`,
+    'info',
+  );
   return next;
 }
 
