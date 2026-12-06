@@ -370,28 +370,55 @@ export function createPlume(color = '#ffb15c') {
 
 export function createParachute(color = '#e8792f') {
   const group = new THREE.Group();
+  const radius = 4.2;
+  // Top hemisphere (phiLength 0.55π) so the rounded dome faces UP, away from
+  // the rocket, with the open skirt facing back down toward the nose cap.
   const canopy = new THREE.Mesh(
-    new THREE.SphereGeometry(4.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(radius, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
     new THREE.MeshStandardMaterial({
       color,
       side: THREE.DoubleSide,
       roughness: 0.85,
       metalness: 0.05,
+      emissive: new THREE.Color(color).multiplyScalar(0.06),
     }),
   );
-  canopy.position.y = 6.5;
-  canopy.rotation.x = Math.PI;
+  canopy.position.y = 8;
+  canopy.castShadow = true;
   group.add(canopy);
 
-  const lineMaterial = new THREE.LineBasicMaterial({ color: '#cfd8da', transparent: true, opacity: 0.7 });
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (Math.PI * 2 * i) / 8;
+  // riser housing / cap sitting on the nose of the pod
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.62, 0.7, 12),
+    new THREE.MeshStandardMaterial({ color: '#9aa7ad', roughness: 0.6, metalness: 0.35 }),
+  );
+  cap.position.y = 0.35;
+  group.add(cap);
+
+  const riser = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.07, 7.4, 8),
+    new THREE.MeshStandardMaterial({ color: '#d8e0e2', roughness: 0.7 }),
+  );
+  riser.position.y = 4.4;
+  group.add(riser);
+
+  // 12 suspension shroud lines from the skirt rim down to the cap
+  const lineMaterial = new THREE.LineBasicMaterial({ color: '#eef4f6', transparent: true, opacity: 0.85 });
+  const rimAngle = Math.PI * 0.55;
+  const rimRadius = radius * Math.sin(rimAngle);
+  const rimY = 8 + radius * Math.cos(rimAngle);
+  const lineCount = 12;
+  for (let i = 0; i < lineCount; i += 1) {
+    const angle = (Math.PI * 2 * i) / lineCount;
     const points = [
-      new THREE.Vector3(0, 0.6, 0),
-      new THREE.Vector3(Math.cos(angle) * 4, 6.4, Math.sin(angle) * 4),
+      new THREE.Vector3(Math.cos(angle) * 0.3, 0.7, Math.sin(angle) * 0.3),
+      new THREE.Vector3(Math.cos(angle) * rimRadius, rimY, Math.sin(angle) * rimRadius),
     ];
     group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial));
   }
+
+  group.userData.canopy = canopy;
+  group.userData.riserHeight = 8;
   return group;
 }
 
