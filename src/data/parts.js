@@ -1049,6 +1049,27 @@ export function getPart(id) {
   return PART_MAP[id];
 }
 
+/** Snapshot of the stock catalog before any mod parts are injected. */
+export const BASE_PARTS = PARTS.slice();
+
+/**
+ * Rebuild the live catalog from the stock parts plus everything the enabled
+ * mods (and imported .cfg files) contribute. Mutates PARTS/PART_MAP in place so
+ * every screen that already imported them sees the new parts immediately.
+ */
+export function rebuildCatalog(extraParts = []) {
+  const seen = new Set();
+  PARTS.length = 0;
+  for (const part of [...BASE_PARTS, ...extraParts]) {
+    if (!part || !part.id || seen.has(part.id)) continue;
+    seen.add(part.id);
+    PARTS.push(part);
+  }
+  for (const key of Object.keys(PART_MAP)) delete PART_MAP[key];
+  for (const part of PARTS) PART_MAP[part.id] = part;
+  return PARTS;
+}
+
 /** Fuel capacity of a part in tonnes. */
 export function resourceMass(part) {
   const r = part.resources || {};

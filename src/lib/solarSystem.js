@@ -214,6 +214,56 @@ export const BODIES = [
   },
 ];
 
+/** Stock bodies before any mod expansion is applied. */
+export const BASE_BODIES = BODIES.slice();
+
+/** Data-driven target groups so OPM systems appear automatically. */
+export function buildTargetGroups() {
+  const group = (label, bodies) => ({ label, bodies: bodies.filter(Boolean) });
+  const kids = (id) => BODIES.filter((body) => body.parent === id);
+  const groups = [
+    group('Kerbin system', [BODIES.find((b) => b.id === 'kerbin'), ...kids('kerbin')]),
+    group('Inner planets', ['moho', 'eve', 'gilly'].map((id) => BODIES.find((b) => b.id === id))),
+    group('Outer planets', ['duna', 'ike', 'dres', 'jool', 'eeloo'].map((id) => BODIES.find((b) => b.id === id))),
+  ];
+  const jool = BODIES.find((b) => b.id === 'jool');
+  if (jool) groups.push(group('Jool system', [jool, ...kids('jool')]));
+  for (const planet of BODIES.filter((body) => body.type === 'planet' && !['kerbin', 'jool'].includes(body.id))) {
+    const moons = kids(planet.id);
+    if (moons.length) groups.push(group(`${planet.name} system`, [planet, ...moons]));
+  }
+  for (const moon of BODIES.filter((body) => body.type === 'moon')) {
+    const subs = kids(moon.id);
+    if (subs.length) groups.push(group(`${moon.name} sub-system`, [moon, ...subs]));
+  }
+  return groups;
+}
+
+/**
+ * Replace the live body list (stock + enabled mod expansion).
+ * `removeIds` lets OPM move stock bodies elsewhere (Eeloo → Sarnus).
+ */
+export function rebuildBodies(extraBodies = [], removeIds = []) {
+  const removed = new Set(removeIds);
+  const next = [...BASE_BODIES.filter((body) => !removed.has(body.id)), ...extraBodies];
+  BODIES.length = 0;
+  BODIES.push(...next);
+
+  for (const key of Object.keys(BODY_MAP)) delete BODY_MAP[key];
+  for (const body of BODIES) BODY_MAP[body.id] = body;
+
+  PLANETS.length = 0;
+  PLANETS.push(...BODIES.filter((body) => body.type === 'planet'));
+  MOONS.length = 0;
+  MOONS.push(...BODIES.filter((body) => body.type === 'moon'));
+  KERBIN_MOONS.length = 0;
+  KERBIN_MOONS.push(...MOONS.filter((body) => body.parent === 'kerbin'));
+
+  TARGET_GROUPS.length = 0;
+  TARGET_GROUPS.push(...buildTargetGroups());
+  return BODIES;
+}
+
 export const BODY_MAP = Object.fromEntries(BODIES.map((body) => [body.id, body]));
 export const PLANETS = BODIES.filter((body) => body.type === 'planet');
 export const MOONS = BODIES.filter((body) => body.type === 'moon');
