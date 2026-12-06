@@ -1034,9 +1034,9 @@ export default function KSCScene({
     const renderer = createRenderer(canvas, {
       antialias: !lowQuality,
       shadows: !lowQuality,
-      pixelRatio: lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 1.25),
+      pixelRatio: lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2),
     });
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // The campus is almost entirely static, so the shadow map is refreshed a few
     // times a second instead of every frame. Re-rendering the whole peninsula
     // into a shadow map on every frame is what starved the main thread.
@@ -1068,7 +1068,7 @@ export default function KSCScene({
     scene.add(hemi);
     const sun = new THREE.DirectionalLight('#fff3dc', 2.5);
     sun.castShadow = !lowQuality;
-    sun.shadow.mapSize.set(lowQuality ? 512 : 1024, lowQuality ? 512 : 1024);
+    sun.shadow.mapSize.set(lowQuality ? 512 : 2048, lowQuality ? 512 : 2048);
     sun.shadow.camera.near = 10;
     sun.shadow.camera.far = 900;
     sun.shadow.camera.left = -250;

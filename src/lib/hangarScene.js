@@ -28,7 +28,7 @@ function canvasTexture(size, draw) {
   draw(ctx, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -181,9 +181,9 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 600);
   const lowQuality = quality === 'low';
   const renderer = new THREE.WebGLRenderer({ antialias: !lowQuality, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !lowQuality;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // The hangar is static apart from the crew, so the shadow map is refreshed a
   // few times a second instead of being re-rendered on every frame.
   renderer.shadowMap.autoUpdate = false;
@@ -203,7 +203,7 @@ export function createHangarScene({ container, onSelectPart, onNodeClick, onWalk
   const sun = new THREE.DirectionalLight('#fff3d6', 2.5);
   sun.position.set(6, 26, 42);
   sun.castShadow = !lowQuality;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 120;
   sun.shadow.camera.left = -40;
