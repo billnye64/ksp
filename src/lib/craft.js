@@ -227,15 +227,23 @@ export function computeStages(craft) {
     if (isEngine(def)) stages[index].engines.push(instance.uid);
   }
 
-  const defOf = (uid) => {
-    const instance = craft.parts.find((p) => p.uid === uid);
-    return instance ? getPart(instance.partId) : null;
-  };
+  /* AUTO-STAGE ordering: honour the editor's stage order when it is a valid
+     permutation, so a decoupler-only stage can never fire together with the
+     bottom booster on liftoff. */
+  const order = craft.stageOrder;
+  let ordered = stages;
+  if (Array.isArray(order) && order.length === stages.length) {
+    const seen = new Set(order);
+    const valid =
+      order.every((i) => Number.isInteger(i) && i >= 0 && i < stages.length) &&
+      seen.size === stages.length;
+    if (valid) ordered = order.map((i) => stages[i]);
+  }
 
-  const totalDry = stages.reduce((sum, s) => sum + s.dry, 0);
-  let massAtIgnition = totalDry + stages.reduce((sum, s) => sum + s.fuel, 0);
+  const defOf = (uid) => { = ordered.reduce((sum, s) => sum + s.dry, 0);
+  let massAtIgnition = totalDry + ordered.reduce((sum, s) => sum + s.fuel, 0);
 
-  return stages.map((stage, index) => {
+  return ordered.map((stage, index) => {
     const engines = stage.engines.map(defOf).filter(Boolean);
     const thrust = engines.reduce((sum, d) => sum + (d.thrust || 0), 0);
     const isp = thrust > 0
@@ -287,6 +295,7 @@ export function computeStats(craft) {
     totalDeltaV: 0,
     twr: 0,
     engineCount: 0,
+    wingArea: 0,
   };
   if (!craft || craft.parts.length === 0) return empty;
 
@@ -297,6 +306,7 @@ export function computeStats(craft) {
   let hasScience = false;
   let hasParachute = false;
   let hasCockpit = false;
+  let wingArea = 0;
 
   for (const instance of craft.parts) {
     const def = getPart(instance.partId);
@@ -308,6 +318,9 @@ export function computeStats(craft) {
     if (def.category === 'science') hasScience = true;
     if (def.category === 'parachutes') hasParachute = true;
     if (def.category === 'pods' || def.category === 'cockpits') hasCockpit = true;
+    if (def.category === 'wings' || def.liftArea) {
+      wingArea += def.wingArea || def.area || def.liftArea || 2.4;
+    }
   }
 
   const layout = layoutCraft(craft);
@@ -333,6 +346,7 @@ export function computeStats(craft) {
     totalDeltaV,
     twr: stages[0] && mass > 0 ? stages[0].thrust / (mass * G0) : 0,
     engineCount: stages.reduce((sum, s) => sum + s.engineCount, 0),
+    wingArea,
   };
 }
 

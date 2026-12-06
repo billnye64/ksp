@@ -53,6 +53,10 @@ export function useModsPanelOpen() {
 
 const STORAGE_KEY = 'ksc.v1.mods';
 
+/** Packs that ship preloaded; saved profiles from older builds are migrated on. */
+export const PRELOADED_MODS = ['trajectories', 'dpai', 'scansat', 'freeiva'];
+const MOD_SCHEMA = 2;
+
 export const REENTRY_DIFFICULTY = [
   { id: 'visuals', label: 'Visuals Only', blurb: 'Plasma and heating visuals, no part damage.' },
   { id: 'normal', label: 'Normal', blurb: 'Heat shields matter; unshielded parts can burn off.' },
@@ -60,7 +64,7 @@ export const REENTRY_DIFFICULTY = [
 ];
 
 const defaults = () => ({
-  version: 1,
+  version: MOD_SCHEMA,
   enabled: Object.fromEntries(MOD_PACKS.map((pack) => [pack.id, DEFAULT_MODS.includes(pack.id)])),
   settings: {
     reentryDifficulty: 'normal',
@@ -85,10 +89,16 @@ function read() {
     if (!raw) return defaults();
     const parsed = JSON.parse(raw);
     const base = defaults();
+    const enabled = { ...base.enabled, ...(parsed.enabled || {}) };
+    // Preloaded packs are switched on for profiles saved before they shipped.
+    if ((parsed.version || 1) < MOD_SCHEMA) {
+      for (const id of PRELOADED_MODS) if (base.enabled[id]) enabled[id] = true;
+    }
     return {
       ...base,
       ...parsed,
-      enabled: { ...base.enabled, ...(parsed.enabled || {}) },
+      version: MOD_SCHEMA,
+      enabled,
       settings: { ...base.settings, ...(parsed.settings || {}) },
       imported: Array.isArray(parsed.imported) ? parsed.imported : [],
     };
