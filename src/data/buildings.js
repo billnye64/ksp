@@ -95,6 +95,19 @@ export const BUILDINGS = [
     staff: '63 scientists',
   },
   {
+    id: 'windtunnel',
+    name: 'Aerodynamics Wind Tunnel',
+    short: 'Wind Tunnel',
+    route: '/windtunnel',
+    kind: 'windtunnel',
+    position: [-150, 44],
+    size: [30, 12, 20],
+    accent: '#62c9f5',
+    description: 'Illuminated test chamber with a 350 km/h turbine fan, smoke streamlines and live aero telemetry.',
+    status: 'Ready',
+    staff: '11 aerodynamicists',
+  },
+  {
     id: 'tracking',
     name: 'Tracking Station',
     short: 'Tracking',
@@ -175,6 +188,10 @@ export const ROADS = [
   { from: [-90, -70], to: [-152, -12], kind: 'paved', width: 9 },
   // Mission control to tracking
   { from: [18, -118], to: [112, -146], kind: 'paved', width: 8 },
+  // R&D north to the aerodynamics wind tunnel
+  { from: [-152, -12], to: [-150, 32], kind: 'paved', width: 8 },
+  // Wind tunnel across to the SPH apron (aero testing route)
+  { from: [-136, 44], to: [-26, 52], kind: 'paved', width: 8 },
   // Flag plaza beside the VAB
   { from: [-88, -76], to: [-42, -78], kind: 'paved', width: 6 },
 ];
@@ -197,10 +214,20 @@ export const LAUNCH_SITES = {
     position: [6, CORE_GROUND + 0.5, 112],
     vertical: false,
   },
+  circuit: {
+    id: 'circuit',
+    label: 'Race Circuit · start/finish grid',
+    position: [0, CORE_GROUND + 0.4, -150],
+    vertical: false,
+  },
 };
 
-/** Pick the launch site for a craft: SPH builds go to the runway. */
+/**
+ * Pick the launch site for a craft: F1/GT cars roll onto the race circuit grid,
+ * SPH spaceplanes take the runway threshold, everything else stands on the pad.
+ */
 export function launchSiteFor(craft) {
+  if (craft?.type === 'car') return LAUNCH_SITES.circuit;
   return craft?.type === 'plane' ? LAUNCH_SITES.runway : LAUNCH_SITES.pad;
 }
 
