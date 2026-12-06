@@ -37,7 +37,7 @@ const EXTRA_NAV = [
 const formatFunds = (value) =>
   `₡${Math.round(value).toLocaleString('en-US')}`;
 
-export default function TopBar({ route, settings, navigate }) {
+export default function TopBar({ route, settings, navigate, onControls }) {
   const items = [...NAV_ITEMS, ...EXTRA_NAV];
   return (
     <header className="topbar">
@@ -80,6 +80,15 @@ export default function TopBar({ route, settings, navigate }) {
           <Star size={14} />
           {settings.reputation}
         </span>
+        <button
+          className="icon-btn controls-badge"
+          onClick={() => onControls?.()}
+          title="Controls & keybinds (C)"
+          aria-label="Controls and keybinds"
+        >
+          <kbd>C</kbd>
+          <span>CONTROLS</span>
+        </button>
         <button
           className="icon-btn"
           onClick={() => navigate('/settings')}
