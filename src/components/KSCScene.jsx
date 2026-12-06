@@ -692,6 +692,102 @@ function buildFlag(def) {
   return g;
 }
 
+/**
+ * Aerodynamics Wind Tunnel: a steel test chamber with a glass viewing band, a
+ * turbine intake ring at the front, a diffuser duct at the back and a small
+ * control cabin. Clicking it opens the /windtunnel aero screen.
+ */
+function buildWindTunnel(def) {
+  const g = new THREE.Group();
+  const [w, h, d] = def.size;
+  const steel = new THREE.MeshStandardMaterial({ color: '#c9d6e4', metalness: 0.45, roughness: 0.4 });
+  const darkSteel = new THREE.MeshStandardMaterial({ color: '#3d4757', metalness: 0.6, roughness: 0.45 });
+  const glass = new THREE.MeshStandardMaterial({
+    color: '#7fd4ff',
+    metalness: 0.1,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.42,
+    emissive: '#2b6f96',
+    emissiveIntensity: 0.5,
+  });
+  const accent = new THREE.MeshStandardMaterial({
+    color: def.accent || '#62c9f5',
+    emissive: def.accent || '#62c9f5',
+    emissiveIntensity: 0.7,
+    metalness: 0.3,
+    roughness: 0.5,
+  });
+
+  // concrete apron
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(w + 6, 0.5, d + 5), new THREE.MeshStandardMaterial({ color: '#8d949c', roughness: 0.9 }));
+  apron.position.y = 0.25;
+  apron.receiveShadow = true;
+  g.add(apron);
+
+  const radius = h * 0.4;
+  const tubeLen = w * 0.68;
+
+  // main chamber barrel, lying along x
+  const chamber = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, tubeLen, 26, 1, false), steel);
+  chamber.rotation.z = Math.PI / 2;
+  chamber.position.set(0, h * 0.46, 0);
+  chamber.castShadow = true;
+  g.add(chamber);
+
+  // glass viewing band on both sides
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.03, radius * 1.03, tubeLen * 0.62, 26, 1, true), glass);
+  band.rotation.z = Math.PI / 2;
+  band.position.copy(chamber.position);
+  g.add(band);
+
+  // turbine intake ring + blades at the front (-x, facing the airflow)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.02, radius * 0.11, 10, 28), darkSteel);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.set(-tubeLen / 2, h * 0.46, 0);
+  g.add(ring);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius * 0.16, 0.7, 12), accent);
+  hub.rotation.z = Math.PI / 2;
+  hub.position.copy(ring.position);
+  g.add(hub);
+  for (let i = 0; i < 8; i += 1) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, radius * 1.5, radius * 0.3), steel);
+    blade.position.copy(ring.position);
+    blade.rotation.x = (i / 8) * Math.PI * 2;
+    g.add(blade);
+  }
+
+  // rear diffuser duct
+  const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.18, radius * 0.9, tubeLen * 0.3, 24), darkSteel);
+  diffuser.rotation.z = Math.PI / 2;
+  diffuser.position.set(tubeLen * 0.56, h * 0.46, 0);
+  g.add(diffuser);
+
+  // support saddles
+  [-0.28, 0.28].forEach((f) => {
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.4, h * 0.42, d * 0.42), darkSteel);
+    saddle.position.set(tubeLen * f, h * 0.2, 0);
+    saddle.castShadow = true;
+    g.add(saddle);
+  });
+
+  // control cabin alongside the chamber
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, h * 0.5, d * 0.34), steel);
+  cabin.position.set(w * 0.14, h * 0.25, d * 0.34);
+  cabin.castShadow = true;
+  g.add(cabin);
+  const cabinGlass = new THREE.Mesh(new THREE.BoxGeometry(w * 0.19, h * 0.16, 0.2), glass);
+  cabinGlass.position.set(w * 0.14, h * 0.32, d * 0.34 + d * 0.17);
+  g.add(cabinGlass);
+
+  // roof signage strip
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.9, 0.5), accent);
+  sign.position.set(0, h * 0.92, -d * 0.18);
+  g.add(sign);
+
+  return g;
+}
+
 const BUILDERS = {
   vab: buildVab,
   pad: buildPad,
@@ -703,6 +799,7 @@ const BUILDERS = {
   admin: buildAdmin,
   mission: buildMission,
   flag: buildFlag,
+  windtunnel: buildWindTunnel,
 };
 
 /* ------------------------------------------------------------------ *
