@@ -7,6 +7,8 @@ import { parseKspCfg } from '../lib/cfgParser.js';
 import {
   REENTRY_DIFFICULTY,
   clearImportedParts,
+  closeMods,
+  useModsPanelOpen,
   importCfgPart,
   removeImportedPart,
   setModEnabled,
@@ -46,7 +48,9 @@ function objBounds(text) {
   return { height: maxY - minY, radius: Math.max(maxX - minX, maxZ - minZ) / 2 };
 }
 
-export default function ModManager({ onClose }) {
+export default function ModManager() {
+  const open = useModsPanelOpen();
+  const onClose = closeMods;
   const mods = useMods();
   const [tab, setTab] = useState('packs');
   const [query, setQuery] = useState('');
@@ -142,7 +146,12 @@ export default function ModManager({ onClose }) {
   };
 
   return (
-    <div className="mm-backdrop" role="dialog" aria-modal="true" aria-label="KSC Mod Manager">
+    <div
+      className={`mm-backdrop${open ? '' : ' mm-hidden'}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="KSC Mod Manager"
+    >
       <div className="mm-panel">
         <header className="mm-head">
           <div>
