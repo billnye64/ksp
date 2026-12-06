@@ -27,6 +27,8 @@ import Astronauts from './components/Astronauts.jsx';
 import MapScreen from './components/MapScreen.jsx';
 import Tutorial from './components/Tutorial.jsx';
 import Rover from './components/Rover.jsx';
+import RaceCircuit from './components/RaceCircuit.jsx';
+import WindTunnel from './components/WindTunnel.jsx';
 import ControlsOverlay from './components/ControlsOverlay.jsx';
 
 const TITLES = {
@@ -47,10 +49,12 @@ const TITLES = {
   '/astronauts': 'Astronaut Complex',
   '/map': 'Orbital Map',
   '/rover': 'Rover Garage',
+  '/race': 'Race Circuit',
+  '/windtunnel': 'Wind Tunnel',
 };
 
 /** Screens that own the whole viewport (no global chrome). */
-const FULL_BLEED = new Set(['/', '/ksc', '/flight', '/rover']);
+const FULL_BLEED = new Set(['/', '/ksc', '/flight', '/rover', '/race', '/windtunnel']);
 
 import { launchSiteFor } from './data/buildings.js';
 
@@ -120,7 +124,7 @@ export default function App() {
         /* storage can be unavailable in private mode */
       }
       setLaunch(active);
-      navigate('/flight');
+      navigate(active.launchSite === 'circuit' ? '/race' : '/flight');
     },
     [navigate],
   );
@@ -282,6 +286,15 @@ export default function App() {
         );
       case '/rover':
         return <Rover navigate={navigate} settings={settings} />;
+      case '/race':
+        return <RaceCircuit craft={launch?.craft} onExit={() => navigate('/ksc')} />;
+      case '/windtunnel':
+        return (
+          <WindTunnel
+            craft={launch?.craft || crafts.find((c) => c.type === 'plane') || crafts[0]}
+            onExit={() => navigate('/ksc')}
+          />
+        );
       case '/flight':
         return launch ? (
           <Flight
