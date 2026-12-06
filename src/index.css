@@ -1441,6 +1441,8 @@ h4 {
   .hud-readouts strong {
     font-size: 13px;
   }
+}
+
 /* ---------- controls & keybinds overlay ---------- */
 .controls-badge {
   display: inline-flex;
