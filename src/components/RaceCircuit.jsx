@@ -206,7 +206,11 @@ export default function RaceCircuit({ craft, onExit }) {
     const host = hostRef.current;
     if (!host) return undefined;
 
-    const renderer = createRenderer(host, { antialias: true, pixelRatio: 1.5, shadows: false });
+    const canvas = document.createElement('canvas');
+    canvas.className = 'rc-canvas';
+    canvas.setAttribute('aria-label', 'Race circuit view');
+    host.appendChild(canvas);
+    const renderer = createRenderer(canvas, { antialias: true, pixelRatio: 1.5, shadows: false });
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#8fc4e8');
     scene.fog = new THREE.Fog('#a9d3ea', 320, 780);
