@@ -406,6 +406,23 @@ export default function Flight({ craft, onComplete, onSaveRecording, navigate })
         )}
 
         {modsOn.reentry && thermal.active && <ThermalHud thermal={thermal} />}
+
+        {modsOn.dpai && (
+          <div className="dpai-reticle" aria-label="Docking Port Alignment Indicator">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="46" />
+              <circle cx="60" cy="60" r="28" />
+              <path d="M60 8v16M60 96v16M8 60h16M96 60h16" />
+              <path d="M60 46v28M46 60h28" className="dpai-cross" />
+            </svg>
+            <div className="dpai-meta">
+              <strong>DPAI</strong>
+              <span>TGT {String(targetId || 'mun').toUpperCase()}</span>
+              <span>RNG {format((telemetryNow?.altitude ?? 0) / 1000, 1)} km</span>
+              <span>CLOSING {format(Math.abs(telemetryNow?.verticalSpeed ?? 0))} m/s</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {summary && (

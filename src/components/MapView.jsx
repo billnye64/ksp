@@ -31,6 +31,8 @@ const dur = (seconds) => {
 
 export default function MapView({ state, targetId, onTarget, onBack }) {
   const [zoom, setZoom] = useState('kerbin');
+  const [showArc, setShowArc] = useState(() => isModEnabled('trajectories'));
+  const [showScan, setShowScan] = useState(() => isModEnabled('scansat'));
   const target = BODY_MAP[targetId] || BODY_MAP.minmus;
   const orbit = useMemo(() => orbitalState(state), [state]);
   const plan = useMemo(() => transferToBody(state, target), [state, target]);
